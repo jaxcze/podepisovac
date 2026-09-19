@@ -1,0 +1,138 @@
+Podepisování PDF - eObčanka
+============================
+
+Co to je
+--------
+Nástroj pro podepsání a ověření PDF dokumentu elektronickým podpisem:
+- kvalifikovaný podpis přes eObčanku (čipovou kartu ve čtečce),
+- nebo zaručený podpis ze souboru .p12.
+
+Nevyžaduje instalaci ničeho dalšího (Python, .NET apod.) - stačí spustit.
+
+Spuštění
+--------
+Spusť soubor Podepisovac.exe (dvojklikem, nebo Enterem po označení v Průzkumníku).
+
+Pozor: všechny soubory ve složce (Podepisovac.exe, pyhanko-standalone.exe,
+pyhanko-list-certs.exe, složka "ca") musí zůstat pohromadě ve stejné složce -
+nepřesouvej ani nekopíruj jen samotné Podepisovac.exe zvlášť.
+
+Nabídka a klávesové zkratky
+----------------------------
+V hlavním okně je nahoře řádek nabídek (Alt otevře nabídku, dál se ovládá
+šipkami a Enterem):
+- Soubor: Podepsat PDF (Ctrl+P), Ověřit podpis (Ctrl+O), Konec.
+- Nástroje: Zjistit čtečku a kartu znovu (F5), Otevřít složku s protokolem chyb.
+- Nápověda: Nápověda (F1), Zkopírovat informace pro podporu, O aplikaci.
+Klávesa F1 otevře tuhle nápovědu i v oknech Podepsat PDF a Ověřit podpis.
+Když něco nefunguje, použij Nápověda > Zkopírovat informace pro podporu a text
+vlož do zprávy (Ctrl+V), obsahuje verze a cestu k protokolu chyb.
+
+Podepsání kvalifikovaným podpisem (eObčanka)
+---------------------------------------------
+1. Zasuň eObčanku do čtečky připojené k počítači.
+2. Spusť Podepisovac.exe - na úvodní obrazovce by se měla sama zobrazit
+   nalezená čtečka, karta a certifikát (může to pár vteřin trvat).
+3. Klikni na "Podepsat PDF...".
+4. Zvol typ podpisu "Kvalifikovaný podpis (eObčanka)" (je přednastavený).
+5. Vyber vstupní PDF a kam se má uložit podepsaná verze.
+6. V nabídce "Kam podpis umístit" vyber umístění podpisu (viz níže).
+7. Pokud se certifikát nedoplnil sám, klikni na "Najít certifikát".
+8. Zadej PIN karty.
+9. Klikni na "Podepsat".
+
+Podepsání zaručeným podpisem (.p12 soubor)
+--------------------------------------------
+1. Klikni na "Podepsat PDF..." a zvol "Zaručený podpis (.p12 soubor)".
+2. Vyber vstupní PDF, kam uložit výstup, soubor .p12 a zadej k němu heslo.
+3. V nabídce "Kam podpis umístit" vyber umístění podpisu (viz níže).
+4. Klikni na "Podepsat".
+
+Kam se podpis v dokumentu umístí
+---------------------------------
+Nabídka "Kam podpis umístit" se po výběru vstupního PDF sama doplní:
+- Existující pole - pokud PDF obsahuje prázdná podpisová pole, nabídnou se
+  (se jménem a číslem strany) a první z nich je předvybrané.
+- Neviditelný podpis - podpis se do dokumentu přidá, ale na stránce není vidět.
+  Je předvybraný, pokud dokument žádné prázdné pole nemá.
+- Nové pole - hotové polohy: poslední strana dole vpravo / uprostřed / vlevo,
+  první strana dole vpravo nebo nahoře vpravo.
+- Vlastní umístění - zvolíš číslo strany a polohu (nahoře / uprostřed / dole
+  a vlevo / uprostřed / vpravo).
+- Vybrat na náhledu stránky - hlavně pro slabozraké. Tlačítkem "Otevřít
+  náhled stránky" se otevře okno s velkým náhledem. Polohu podpisu vybereš
+  kliknutím myší, nebo klávesnicí: na náhled se přepni klávesou Tab a šipkami
+  posouvej rámeček podpisu (Shift = větší krok, Ctrl = jemnější krok).
+  PageUp a PageDown mění stranu, plus a mínus mění přiblížení. Enter polohu
+  potvrdí, Esc okno zavře bez změny. Odečítač oznamuje aktuální polohu.
+  Enter jen uloží vybranou polohu a vrátí tě do okna Podepsat PDF. Dokument
+  se podepíše až tlačítkem "Podepsat".
+Podpis, který už v dokumentu je, zůstane beze změny - další podpis se přidá vedle něj.
+
+Co aplikace před podepsáním a po něm hlídá
+-------------------------------------------
+- Překrytí: pokud by razítko překrylo text nebo obrázek na stránce, nebo jiné
+  podpisové pole, aplikace na to upozorní a nabídne nejbližší volné místo.
+  Překrytí jiného podpisového pole nepovolí vůbec.
+- Certifikovaný dokument: pokud dokument obsahuje certifikační podpis autora,
+  aplikace to zjistí hned po výběru PDF a v nabídce "Kam podpis umístit" nechá
+  jen to, co dokument nezneplatní: prázdná podpisová pole, která autor připravil,
+  a neviditelný podpis. Nové viditelné razítko na libovolném místě stránky by
+  autorův podpis zneplatnilo, proto se nenabízí. Pod nabídkou je vždy napsáno,
+  proč je nabídka taková. Pokud certifikace nedovoluje žádné změny, nabídka je
+  prázdná a dokument podepsat nejde. Běžné podpisy dalších stran certifikovaný
+  dokument nijak neruší.
+- Kontrola hotového souboru: po podepsání se výsledek ještě zkontroluje, jestli
+  jsou všechny podpisy v dokumentu (i dřívější) v pořádku. Pokud ne, hotový
+  soubor se neuloží a původní dokument zůstane beze změny.
+
+Okno "Podepsat PDF" má tři karty (mezi kartami se přepíná Ctrl+Tab):
+- Podpis - soubory, umístění, důvod a místo, certifikát a PIN.
+- Vzhled razítka - co má být na razítku napsané (jméno, datum, důvod, místo,
+  vlastní text), velikost písma a případně obrázek na pozadí (například
+  naskenovaný podpis nebo logo). Pod nastavením je vidět, jak bude text vypadat.
+  Tato karta se použije jen u viditelného podpisu.
+- Časové razítko a platnost - viz další oddíl.
+
+Časové razítko a dlouhodobá platnost
+-------------------------------------
+Na kartě "Časové razítko a platnost" zvolíš, jak dlouho půjde podpis ověřit:
+- Základní podpis - bez časového razítka, funguje bez internetu.
+- S časovým razítkem - přidá spolehlivý údaj o čase podpisu. Na server časových
+  razítek se posílá jen otisk dokumentu, ne dokument samotný.
+- Dlouhodobá platnost - navíc se do podpisu vloží informace o platnosti
+  certifikátů, takže podpis půjde ověřit i po vypršení certifikátu.
+- Dlouhodobá platnost s obnovou razítka - pro dokumenty, které se mají uchovat
+  na velmi dlouho.
+Všechny varianty kromě základní potřebují při podepisování internet. Nabízí se
+bezplatný server DigiCert (nekvalifikované razítko), případně zadáš adresu
+vlastního serveru časových razítek. Kvalifikované razítko bývá placená služba.
+
+Ověření podpisu
+----------------
+1. Na úvodní obrazovce klikni na "Ověřit podpis...".
+2. Vyber podepsaný PDF soubor.
+3. V poli "Komu věřit" zvol, podle čeho se mají posuzovat certifikáty:
+   - PostSignum a certifikáty Windows - funguje bez internetu. Věří se
+     přibaleným certifikátům PostSignum a běžným kořenovým certifikátům
+     Windows (kvůli časovým razítkům od serverů jako DigiCert).
+   - Důvěryhodný seznam ČR - ověří i podpisy od jiných českých poskytovatelů,
+     stáhne aktuální seznam z internetu.
+   - Důvěryhodné seznamy celé EU - totéž pro celou EU, trvá to déle.
+   U seznamů EU se časová razítka od neevropských serverů (například DigiCert)
+   nepovažují za důvěryhodná, takže takový podpis může vyjít jako neplatný.
+4. Klikni na "Ověřit".
+5. Podrobný výsledek se zobrazí v okně dole, dá se zkopírovat tlačítkem
+   "Zkopírovat výsledek".
+
+Časté problémy
+---------------
+- "Nástroj pyhanko-standalone.exe nebyl nalezen vedle této aplikace" -
+  chybí soubory ze složky, viz "Spuštění" výše.
+- Čtečka/karta se nenajde - zkontroluj, že je eObčanka zasunutá, a zkus
+  na úvodní obrazovce tlačítko "Zjistit znovu".
+- Při podepisování kvalifikovaným podpisem (eObčanka) se může objevit
+  samostatné okno s dotazem na "PKCS#11 signing PIN" - to NENÍ stejný
+  kód jako "PIN karty" v aplikaci. Zadej do něj svůj QPIN (podpisový
+  PIN eObčanky - je to jiný kód než běžný PIN, nastavuje se taky
+  v aplikaci "eObčanka - Správce karty").

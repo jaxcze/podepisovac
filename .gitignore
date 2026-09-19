@@ -1,0 +1,18 @@
+# sestavené výstupy a balíčky
+build/
+build-nove/
+dist/
+dist-nove/
+Podepisovac-*/
+Podepisovac.zip
+pyhanko-standalone.exe
+gui/bin/
+gui/obj/
+__pycache__/
+# protokoly a pracovní soubory (mohou obsahovat osobní údaje)
+*.log
+*-log.txt
+verze-pred-aktualizaci-*.txt
+.podepisovac-*.tmp.pdf
+*.p12
+*.pfx
