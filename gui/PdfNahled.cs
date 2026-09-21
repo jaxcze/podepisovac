@@ -18,8 +18,18 @@ public sealed class PdfNahled
 
     public static async Task<PdfNahled> OtevritAsync(string cesta)
     {
-        var soubor = await StorageFile.GetFileFromPathAsync(Path.GetFullPath(cesta));
-        var dokument = await PdfDocument.LoadFromFileAsync(soubor);
+        // soubor se načte do paměti, aby zůstal po zavření náhledu volný pro zápis (například při přidání podpisového pole)
+        var bajty = await File.ReadAllBytesAsync(Path.GetFullPath(cesta));
+        var stream = new InMemoryRandomAccessStream();
+        using (var zapisovac = new DataWriter(stream))
+        {
+            zapisovac.WriteBytes(bajty);
+            await zapisovac.StoreAsync();
+            await zapisovac.FlushAsync();
+            zapisovac.DetachStream();
+        }
+        stream.Seek(0);
+        var dokument = await PdfDocument.LoadFromStreamAsync(stream);
         return new PdfNahled(dokument);
     }
 

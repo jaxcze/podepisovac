@@ -77,6 +77,16 @@ Nabídka "Kam podpis umístit" se po výběru vstupního PDF sama doplní:
   použij výběr na náhledu.
 Podpis, který už v dokumentu je, zůstane beze změny - další podpis se přidá vedle něj.
 
+Příprava podpisových polí pro ostatní
+--------------------------------------
+V okně "Podepsat PDF" zvol nahoře "Jen připravit podpisová pole (nepodepisovat)".
+Vyber PDF, umístění pole (hotové polohy, výběr na náhledu, podle textu nebo
+vlastní umístění), zadej název pole a jeho popis pro odečítač, například
+"Podpis smluvní strany A" a stiskni "Přidat pole". Dokument se uloží i s prázdným
+polem a další pole přidáš stejně. Pole je zapsané i ve struktuře dokumentu,
+takže ho odečítač přečte s tímto popisem. Hotový soubor pak můžou podepsat
+ostatní přes "Existující pole".
+
 Co aplikace před podepsáním a po něm hlídá
 -------------------------------------------
 - Překrytí: pokud by razítko překrylo text nebo obrázek na stránce, nebo jiné

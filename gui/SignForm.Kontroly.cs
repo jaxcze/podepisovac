@@ -9,20 +9,18 @@ public partial class SignForm
 
         if (uroven == 1)
         {
-            MessageBox.Show(this,
-                "Dokument je certifikovaný tak, že už nedovoluje žádné další změny. Přidáním dalšího podpisu by se původní "
-                + "podpis stal neplatným, proto tenhle dokument podepsat nejde.",
-                "Dokument nelze dál podepsat", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Dialogy.Informace(this, "Dokument nelze dál podepsat",
+                "Dokument je certifikovaný tak, že už nedovoluje žádné další změny.\n\n"
+                + "Přidáním dalšího podpisu by se původní podpis stal neplatným, proto tenhle dokument podepsat nejde.");
             return false;
         }
 
         if (polozka is { Viditelne: true } && polozka.Druh != DruhUmisteni.ExistujiciPole)
         {
-            MessageBox.Show(this,
-                "Dokument je certifikovaný. Přidání nového viditelného razítka na stránku by původní certifikační podpis "
-                + "znehodnotilo. Můžeš ale podepsat neviditelným podpisem, nebo do už existujícího prázdného podpisového pole. "
-                + "Vyber jednu z těchto možností v nabídce \"Kam podpis umístit\" na kartě Podpis.",
-                "Dokument je certifikovaný", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Dialogy.Informace(this, "Dokument je certifikovaný",
+                "Dokument je certifikovaný. Přidání nového viditelného razítka na stránku by původní certifikační podpis znehodnotilo.\n\n"
+                + "Můžeš ale podepsat neviditelným podpisem, nebo do už existujícího prázdného podpisového pole.\n\n"
+                + "Vyber jednu z těchto možností v nabídce \"Kam podpis umístit\" na kartě Podpis.");
             return false;
         }
 
@@ -69,16 +67,20 @@ public partial class SignForm
         {
             if (prekrytePole != null)
             {
-                var odpoved = MessageBox.Show(this,
-                    duvod + $"\n\nNašlo se volné místo ({popisVolneho}). Ano = použít ho, Ne = zrušit podepisování.",
-                    "Razítko by se překrylo", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                var odpoved = Dialogy.Dotaz(this, "Razítko by se překrylo",
+                    duvod + $"\n\nNašlo se volné místo: {popisVolneho}.",
+                    new[] { ("Použít volné místo", DialogResult.Yes), ("Zrušit podepisování", DialogResult.No) });
                 return odpoved == DialogResult.Yes ? volne : null;
             }
 
-            var volba = MessageBox.Show(this,
-                duvod + $"\n\nNašlo se volné místo ({popisVolneho}).\n\n"
-                + "Ano = použít volné místo\nNe = podepsat na vybrané místo i tak\nStorno = zrušit podepisování",
-                "Razítko by se překrylo", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1);
+            var volba = Dialogy.Dotaz(this, "Razítko by se překrylo",
+                duvod + $"\n\nNašlo se volné místo: {popisVolneho}.",
+                new[]
+                {
+                    ("Použít volné místo", DialogResult.Yes),
+                    ("Podepsat na vybrané místo i tak", DialogResult.No),
+                    ("Zrušit podepisování", DialogResult.Cancel),
+                });
             return volba switch
             {
                 DialogResult.Yes => volne,
@@ -89,15 +91,15 @@ public partial class SignForm
 
         if (prekrytePole != null)
         {
-            MessageBox.Show(this,
-                duvod + "\n\nNa stránce se nenašlo volné místo. Vyber jiné umístění, nebo jinou stranu.",
-                "Razítko by se překrylo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Dialogy.Informace(this, "Razítko by se překrylo",
+                duvod + "\n\nNa stránce se nenašlo volné místo. Vyber jiné umístění, nebo jinou stranu.");
             return null;
         }
 
-        var pokracovat = MessageBox.Show(this,
-            duvod + "\n\nNa stránce se nenašlo volné místo. Podepsat na vybrané místo přesto?",
-            "Razítko by se překrylo", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+        var pokracovat = Dialogy.Dotaz(this, "Razítko by se překrylo",
+            duvod + "\n\nNa stránce se nenašlo volné místo.",
+            new[] { ("Podepsat na vybrané místo přesto", DialogResult.Yes), ("Zrušit podepisování", DialogResult.No) },
+            vychozi: 1);
         return pokracovat == DialogResult.Yes ? box : null;
     }
 

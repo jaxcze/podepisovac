@@ -256,6 +256,12 @@ public static class PyHankoRunner
         return RunAsync(SignExePath, args.ToArray());
     }
 
+    public static Task<RunResult> AddFieldAsync(
+        string vstup, string vystup, string strana, string box, string jmeno, string popis)
+    {
+        return RunAsync(SignExePath, new[] { "podepisovac-pole", "--pridej-pole", vstup, vystup, strana, box, jmeno, popis });
+    }
+
     public static Task<RunResult> FindTextAsync(string pdfPath, string hledanyText)
     {
         return RunAsync(SignExePath, new[] { "podepisovac-pole", "--najdi-text", pdfPath, hledanyText });

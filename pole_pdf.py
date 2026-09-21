@@ -379,6 +379,100 @@ def vypocti_box_u_textu(cesta, strana, x0, y0, x1, y1, smer, sirka=None, vyska=N
     return 0
 
 
+def pridej_pole(vstup, vystup, strana, box, jmeno, popis):
+    """Přidá do PDF prázdné podpisové pole s popisem. Je-li dokument označkovaný, zapíše pole i do struktury,
+    aby ho odečítač četl s alternativním textem. Vstup a výstup mohou být stejný soubor."""
+    import io
+
+    from pyhanko.pdf_utils.incremental_writer import IncrementalPdfFileWriter
+    from pyhanko.sign.fields import SigFieldSpec, append_signature_field
+
+    cislo = int(strana)
+    x1, y1, x2, y2 = (float(v) for v in box.split(","))
+    if not jmeno.strip():
+        raise ValueError("Název pole nesmí být prázdný.")
+
+    with open(vstup, "rb") as f:
+        data = f.read()
+
+    def zapsat(strict):
+        w = IncrementalPdfFileWriter(io.BytesIO(data), strict=strict)
+        stavajici = set()
+        af = w.root.get("/AcroForm")
+        if af is not None:
+            af = af.get_object() if hasattr(af, "get_object") else af
+            for ref in af.get("/Fields", []):
+                try:
+                    stavajici.add(str(ref.get_object().get("/T")))
+                except Exception:
+                    pass
+        if jmeno in stavajici:
+            raise ValueError(f"Pole s názvem {jmeno} už v dokumentu je.")
+
+        append_signature_field(
+            w, SigFieldSpec(jmeno, on_page=cislo - 1, box=(x1, y1, x2, y2), readable_field_name=popis))
+        pole = w.root["/AcroForm"]["/Fields"]
+        widget_ref = pole.raw_get(len(pole) - 1)
+        widget = widget_ref.get_object()
+        widget["/Contents"] = generic.TextStringObject(popis)
+        w.mark_update(widget_ref)
+        oznackovano = False
+
+        try:
+            if "/StructTreeRoot" in w.root:
+                st_ref = w.root.raw_get("/StructTreeRoot")
+                st = st_ref.get_object()
+                doc_ref = st["/K"].raw_get(0)
+                doc = doc_ref.get_object()
+                pt_raw = st.raw_get("/ParentTree")
+                pt = pt_raw.get_object()
+                if "/Nums" in pt and "/K" in doc:
+                    page_ref = widget.raw_get("/P")
+                    n = int(st["/ParentTreeNextKey"])
+                    elem = generic.DictionaryObject({
+                        generic.pdf_name("/Type"): generic.pdf_name("/StructElem"),
+                        generic.pdf_name("/S"): generic.pdf_name("/Form"),
+                        generic.pdf_name("/P"): doc_ref,
+                        generic.pdf_name("/Pg"): page_ref,
+                        generic.pdf_name("/Alt"): generic.TextStringObject(popis),
+                        generic.pdf_name("/K"): generic.DictionaryObject({
+                            generic.pdf_name("/Type"): generic.pdf_name("/OBJR"),
+                            generic.pdf_name("/Obj"): widget_ref,
+                            generic.pdf_name("/Pg"): page_ref,
+                        }),
+                    })
+                    elem_ref = w.add_object(elem)
+                    doc["/K"].append(elem_ref)
+                    widget["/StructParent"] = generic.NumberObject(n)
+                    w.mark_update(widget_ref)
+                    pt["/Nums"].append(generic.NumberObject(n))
+                    pt["/Nums"].append(elem_ref)
+                    st["/ParentTreeNextKey"] = generic.NumberObject(n + 1)
+                    w.mark_update(doc_ref)
+                    if isinstance(pt_raw, generic.IndirectObject):
+                        w.mark_update(pt_raw)
+                    w.mark_update(st_ref)
+                    oznackovano = True
+        except Exception as e:
+            print(f"UPOZORNENI\tPole nebylo zapsáno do struktury dokumentu: {e}", file=sys.stderr)
+
+        out = io.BytesIO()
+        w.write(out)
+        return out.getvalue(), oznackovano
+
+    try:
+        vysledek, oznackovano = zapsat(True)
+    except Exception as e:
+        if "hybrid" not in str(e).lower():
+            raise
+        vysledek, oznackovano = zapsat(False)
+
+    with open(vystup, "wb") as f:
+        f.write(vysledek)
+    print(f"PRIDANO\t{jmeno}\t{'OZNACKOVANO' if oznackovano else 'BEZ_STRUKTURY'}")
+    return 0
+
+
 def _volitelna_velikost(argv, od):
     if len(argv) == od:
         return None, None
@@ -399,6 +493,10 @@ def main(argv):
                 raise ValueError("Použití: --box-bod PDF STRANA PODIL_X PODIL_Y [SIRKA VYSKA]")
             sirka, vyska = _volitelna_velikost(argv, 5)
             return vypocti_box_z_bodu(argv[1], argv[2], float(argv[3]), float(argv[4]), sirka, vyska)
+        if len(argv) >= 1 and argv[0] == "--pridej-pole":
+            if len(argv) != 7:
+                raise ValueError("Použití: --pridej-pole VSTUP VYSTUP STRANA X1,Y1,X2,Y2 JMENO POPIS")
+            return pridej_pole(argv[1], argv[2], argv[3], argv[4], argv[5], argv[6])
         if len(argv) >= 1 and argv[0] == "--najdi-text":
             if len(argv) != 3:
                 raise ValueError("Použití: --najdi-text PDF HLEDANY_TEXT")

@@ -59,7 +59,10 @@ public partial class SignForm : Form
         zaklad.Controls.Add(BuildModeGroup());
         zaklad.Controls.Add(BuildFilesGroup());
         zaklad.Controls.Add(BuildPlacementGroup());
-        zaklad.Controls.Add(BuildDetailsGroup());
+        _grpNovePole = BuildNovePoleGroup();
+        zaklad.Controls.Add(_grpNovePole);
+        _grpDetails = BuildDetailsGroup();
+        zaklad.Controls.Add(_grpDetails);
         _grpAdvanced = BuildAdvancedGroup();
         zaklad.Controls.Add(_grpAdvanced);
         _grpCard = BuildCardGroup();
@@ -120,7 +123,7 @@ public partial class SignForm : Form
                 {
                     var dir = Path.GetDirectoryName(dlg.FileName) ?? "";
                     var name = Path.GetFileNameWithoutExtension(dlg.FileName);
-                    _txtVystup.Text = Path.Combine(dir, $"{name}-podepsano.pdf");
+                    _txtVystup.Text = Path.Combine(dir, $"{name}{(_rbPripravaPoli.Checked ? "-pripraveno" : "-podepsano")}.pdf");
                 }
                 _ = ZjistitPolePoVyberuAsync(dlg.FileName);
             }
@@ -222,7 +225,12 @@ public partial class SignForm : Form
         _cmbUmisteni.BeginUpdate();
         _cmbUmisteni.Items.Clear();
         foreach (var polozka in UmisteniPodpisu.Sestavit(info))
+        {
+            // při přípravě polí dává smysl jen umístit nové pole, ne podepsat existující nebo neviditelně
+            if (_rbPripravaPoli.Checked && polozka.Druh is DruhUmisteni.Neviditelne or DruhUmisteni.ExistujiciPole)
+                continue;
             _cmbUmisteni.Items.Add(polozka);
+        }
         if (_cmbUmisteni.Items.Count > 0) _cmbUmisteni.SelectedIndex = 0;
         _cmbUmisteni.EndUpdate();
 
@@ -320,10 +328,10 @@ public partial class SignForm : Form
             var navrhPole = VzhledRazitka.Sestavit(vzhled, _txtDuvod.Text, _txtMisto.Text, polozka.SirkaPole);
             if (polozka.VyskaPole is { } vyskaPole && navrhPole.Vyska > vyskaPole * 1.05)
             {
-                var odpoved = MessageBox.Show(this,
-                    $"Text razítka se do vybraného pole zřejmě nevejde (pole má výšku asi {vyskaPole:0} bodů, text potřebuje asi {navrhPole.Vyska:0}). "
-                    + "Část textu může být oříznutá. Zkus na kartě Vzhled razítka zmenšit písmo nebo ubrat řádky.\n\nPokračovat i přesto?",
-                    "Text se nemusí vejít", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+                var odpoved = Dialogy.Dotaz(this, "Text se nemusí vejít",
+                    $"Text razítka se do vybraného pole zřejmě nevejde. Pole má výšku asi {vyskaPole:0} bodů, text potřebuje asi {navrhPole.Vyska:0}.\n\n"
+                    + "Část textu může být oříznutá. Zkus na kartě Vzhled razítka zmenšit písmo nebo ubrat řádky.",
+                    new[] { ("Pokračovat i přesto", DialogResult.Yes), ("Zrušit", DialogResult.No) }, vychozi: 1);
                 if (odpoved != DialogResult.Yes) return null;
             }
             return new UrceniPodpisu { FieldSpec = polozka.JmenoPole!, Viditelne = true, Navrh = navrhPole, Popis = popis };
@@ -409,7 +417,7 @@ public partial class SignForm : Form
 
     private GroupBox BuildModeGroup()
     {
-        var grp = new GroupBox { Text = "Typ podpisu", Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(8) };
+        var grp = new GroupBox { Text = "Co chceš udělat", Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(8) };
         var panel = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -418,19 +426,39 @@ public partial class SignForm : Form
             WrapContents = false,
         };
         _rbKvalifikovany.CheckedChanged += (_, _) => AktualizovatViditelnostPodleTypu();
+        _rbZaruceny.CheckedChanged += (_, _) => AktualizovatViditelnostPodleTypu();
+        _rbPripravaPoli.CheckedChanged += (_, _) => AktualizovatViditelnostPodleTypu();
         _rbZaruceny.Margin = new Padding(0, 4, 0, 0);
+        _rbPripravaPoli.Margin = new Padding(0, 4, 0, 0);
         panel.Controls.Add(_rbKvalifikovany);
         panel.Controls.Add(_rbZaruceny);
+        panel.Controls.Add(_rbPripravaPoli);
         grp.Controls.Add(panel);
         return grp;
     }
 
     private void AktualizovatViditelnostPodleTypu()
     {
+        var priprava = _rbPripravaPoli.Checked;
         var kvalifikovany = _rbKvalifikovany.Checked;
-        _grpAdvanced.Visible = kvalifikovany;
-        _grpCard.Visible = kvalifikovany;
-        _grpP12.Visible = !kvalifikovany;
+        _grpAdvanced.Visible = kvalifikovany && !priprava;
+        _grpCard.Visible = kvalifikovany && !priprava;
+        _grpP12.Visible = !kvalifikovany && !priprava;
+        _grpNovePole.Visible = priprava;
+        _grpDetails.Visible = !priprava;
+        _btnPodepsat.Text = priprava ? "&Přidat pole" : "&Podepsat";
+
+        var vystup = _txtVystup.Text;
+        if (priprava && vystup.EndsWith("-podepsano.pdf", StringComparison.OrdinalIgnoreCase))
+            _txtVystup.Text = vystup[..^"-podepsano.pdf".Length] + "-pripraveno.pdf";
+        else if (!priprava && vystup.EndsWith("-pripraveno.pdf", StringComparison.OrdinalIgnoreCase))
+            _txtVystup.Text = vystup[..^"-pripraveno.pdf".Length] + "-podepsano.pdf";
+        else if (!priprava && !string.IsNullOrWhiteSpace(vystup)
+                 && string.Equals(Path.GetFullPath(vystup), Path.GetFullPath(_txtVstup.Text.Length > 0 ? _txtVstup.Text : "x"), StringComparison.OrdinalIgnoreCase))
+            _txtVystup.Text = Path.Combine(Path.GetDirectoryName(vystup) ?? "",
+                Path.GetFileNameWithoutExtension(vystup) + "-podepsano.pdf");
+
+        NaplnitUmisteni(_infoOPdf, _lblUmisteniInfo.Text);
     }
 
     private GroupBox BuildP12Group()
@@ -587,6 +615,12 @@ public partial class SignForm : Form
 
     private async void BtnPodepsat_Click(object? sender, EventArgs e)
     {
+        if (_rbPripravaPoli.Checked)
+        {
+            await PridatPoleAsync((Button)sender!);
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(_txtVstup.Text) || !File.Exists(_txtVstup.Text))
         {
             MessageBox.Show(this, "Vyber prosím vstupní PDF soubor, který existuje.", "Chybí vstupní soubor",
