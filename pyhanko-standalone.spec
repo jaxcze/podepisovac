@@ -16,7 +16,7 @@ tmp_ret = collect_all('asn1crypto')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 tmp_ret = collect_all('cffi')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
-for _balik in ('uharfbuzz', 'fontTools', 'signxml', 'xsdata', 'aiohttp', 'lxml', 'platformdirs'):
+for _balik in ('uharfbuzz', 'fontTools', 'signxml', 'xsdata', 'aiohttp', 'lxml', 'platformdirs', 'pdfminer'):
     try:
         tmp_ret = collect_all(_balik)
         datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]

@@ -202,6 +202,13 @@ public partial class SignForm : Form
         tbl.SetColumnSpan(_pnlNahled, 3);
         tbl.Controls.Add(_pnlNahled, 0, nahledRow);
 
+        var textRow = tbl.RowCount;
+        tbl.RowCount++;
+        tbl.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var panelText = VytvoritPanelPodleTextu();
+        tbl.SetColumnSpan(panelText, 3);
+        tbl.Controls.Add(panelText, 0, textRow);
+
         NaplnitUmisteni(null, "Po výběru PDF se zjistí, jestli obsahuje podpisová pole.");
 
         grp.Controls.Add(tbl);
@@ -230,6 +237,7 @@ public partial class SignForm : Form
         var druh = (_cmbUmisteni.SelectedItem as UmisteniPolozka)?.Druh;
         _tblVlastniUmisteni.Visible = druh == DruhUmisteni.Vlastni;
         _pnlNahled.Visible = druh == DruhUmisteni.NaNahledu;
+        _tblText.Visible = druh == DruhUmisteni.PodleTextu;
         AktualizovatViditelnostVzhledu();
     }
 
@@ -238,6 +246,7 @@ public partial class SignForm : Form
         var poradi = ++_poradiZjisteni;
         _vyberPolohy = null;
         _lblVybranaPoloha.Text = "Poloha zatím není vybraná.";
+        ResetNalezu();
         _zjistujiPole = true;
         _cmbUmisteni.Enabled = false;
         Oznameni.Oznamit(_cmbUmisteni, "Zjišťuji podpisová pole v dokumentu.");
@@ -336,6 +345,20 @@ public partial class SignForm : Form
             box = await PyHankoRunner.ComputeBoxFromPointAsync(
                 _txtVstup.Text, _vyberPolohy.Strana, _vyberPolohy.PodilX, _vyberPolohy.PodilY, navrh.Sirka, navrh.Vyska);
             popis = $"Výběr na náhledu: {_vyberPolohy.Popis}";
+        }
+        else if (polozka.Druh == DruhUmisteni.PodleTextu)
+        {
+            if (_lstNalezy.SelectedItem is not NalezenyText nalez)
+            {
+                MessageBox.Show(this,
+                    "Nejdřív zadej hledaný text, stiskni Najít a vyber jeden z nalezených výskytů.",
+                    "Text není vybraný", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                _txtHledany.Focus();
+                return null;
+            }
+            var smerIndex = Math.Max(0, _cmbSmer.SelectedIndex);
+            box = await NajitPolohuUTextuAsync(nalez, UmisteniPodpisu.SmerKlice[smerIndex], navrh);
+            popis = $"Podle textu: {UmisteniPodpisu.SmerPopisy[smerIndex].ToLowerInvariant()}, strana {nalez.Strana}, {nalez.Radek}";
         }
         else
         {

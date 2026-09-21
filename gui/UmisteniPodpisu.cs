@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Podepisovac;
 
 public enum DruhUmisteni
@@ -6,7 +8,24 @@ public enum DruhUmisteni
     ExistujiciPole,
     Predvolba,
     NaNahledu,
+    PodleTextu,
     Vlastni,
+}
+
+public sealed class NalezenyText
+{
+    public int Strana { get; init; }
+    public double X0 { get; init; }
+    public double Y0 { get; init; }
+    public double X1 { get; init; }
+    public double Y1 { get; init; }
+    public string Predchozi { get; init; } = "";
+    public string Radek { get; init; } = "";
+
+    public override string ToString() =>
+        string.IsNullOrWhiteSpace(Predchozi)
+            ? $"Strana {Strana}: {Radek}"
+            : $"Strana {Strana}: {Radek} (předtím: {Predchozi})";
 }
 
 public sealed class UmisteniPolozka
@@ -120,6 +139,50 @@ public static class UmisteniPodpisu
         return new InfoOPdf { PocetStran = pocetStran, Certifikace = certifikace, Pole = pole };
     }
 
+    public static readonly string[] SmerKlice = { "pod", "nad", "vpravo", "vlevo" };
+    public static readonly string[] SmerPopisy =
+    {
+        "Pod nalezený text", "Nad nalezený text", "Vpravo od nalezeného textu", "Vlevo od nalezeného textu",
+    };
+
+    public static (List<NalezenyText> Nalezy, int Celkem) ParseNalezy(string stdout)
+    {
+        var ci = CultureInfo.InvariantCulture;
+        var nalezy = new List<NalezenyText>();
+        var celkem = 0;
+        foreach (var raw in stdout.Split('\n'))
+        {
+            var casti = raw.TrimEnd('\r').Split('\t');
+            if (casti.Length >= 2 && casti[0] == "NALEZ_CELKEM")
+            {
+                int.TryParse(casti[1], out celkem);
+                continue;
+            }
+            if (casti.Length < 5 || casti[0] != "NALEZ") continue;
+
+            var s = casti[2].Split(',');
+            if (s.Length != 4 || !int.TryParse(casti[1], out var strana)) continue;
+            try
+            {
+                nalezy.Add(new NalezenyText
+                {
+                    Strana = strana,
+                    X0 = double.Parse(s[0], ci),
+                    Y0 = double.Parse(s[1], ci),
+                    X1 = double.Parse(s[2], ci),
+                    Y1 = double.Parse(s[3], ci),
+                    Predchozi = casti[3],
+                    Radek = casti[4],
+                });
+            }
+            catch (FormatException)
+            {
+                // řádek s neplatnou souřadnicí přeskočit
+            }
+        }
+        return (nalezy, celkem);
+    }
+
     public static string? ParseBox(string stdout)
     {
         foreach (var raw in stdout.Split('\n'))
@@ -188,6 +251,13 @@ public static class UmisteniPodpisu
             Druh = DruhUmisteni.NaNahledu,
             Viditelne = true,
             Popis = "Vybrat na náhledu stránky (klikáním nebo šipkami)",
+        });
+
+        polozky.Add(new UmisteniPolozka
+        {
+            Druh = DruhUmisteni.PodleTextu,
+            Viditelne = true,
+            Popis = "Podle textu v dokumentu (najít text a vybrat směr)",
         });
 
         polozky.Add(new UmisteniPolozka

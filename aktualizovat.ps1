@@ -25,7 +25,7 @@ $env:PYTHONIOENCODING = 'utf-8'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $knihovny = @('pyHanko', 'pyhanko-cli', 'pyhanko-certvalidator', 'pyinstaller', 'pyinstaller-hooks-contrib',
-              'uharfbuzz', 'fonttools', 'signxml', 'xsdata', 'aiohttp', 'lxml', 'platformdirs', 'cryptography')
+              'uharfbuzz', 'fonttools', 'signxml', 'xsdata', 'aiohttp', 'lxml', 'platformdirs', 'cryptography', 'pdfminer.six')
 
 function Krok($text) { Write-Host "`n== $text" -ForegroundColor Cyan }
 

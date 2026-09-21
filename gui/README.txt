@@ -67,6 +67,14 @@ Nabídka "Kam podpis umístit" se po výběru vstupního PDF sama doplní:
   potvrdí, Esc okno zavře bez změny. Odečítač oznamuje aktuální polohu.
   Enter jen uloží vybranou polohu a vrátí tě do okna Podepsat PDF. Dokument
   se podepíše až tlačítkem "Podepsat".
+- Podle textu v dokumentu - hlavně pro nevidomé, nemusíš nic zaměřovat.
+  Zadej hledaný text, například Podpis, a stiskni Enter nebo tlačítko Najít.
+  Program vypíše nalezené výskyty i s okolním textem, takže poznáš, který
+  z nich myslíš (najde i slova s jinou velikostí písmen a bez diakritiky).
+  Šipkami vyber správný, ve volbě "Kam vzhledem k textu" zvol, jestli má
+  podpis být pod textem, nad ním, vpravo nebo vlevo, a podepiš. Funguje jen
+  u PDF, které obsahuje text. U naskenovaných dokumentů se nic nenajde,
+  použij výběr na náhledu.
 Podpis, který už v dokumentu je, zůstane beze změny - další podpis se přidá vedle něj.
 
 Co aplikace před podepsáním a po něm hlídá

@@ -1,4 +1,5 @@
 import sys
+import unicodedata
 
 from pyhanko.pdf_utils import generic
 from pyhanko.pdf_utils.reader import PdfFileReader
@@ -233,6 +234,151 @@ def vypocti_box_z_bodu(cesta, strana, podil_x, podil_y, sirka=None, vyska=None):
     return 0
 
 
+MEZERA_U_TEXTU = 6.0
+SMERY = ("nad", "pod", "vlevo", "vpravo")
+NEJVIC_NALEZU = 40
+
+
+def _normalizuj(text):
+    """Malá písmena bez diakritiky. Vrací normalizovaný text a pro každý jeho znak index původního znaku."""
+    znaky = []
+    mapa = []
+    for i, ch in enumerate(text):
+        for c in unicodedata.normalize("NFKD", ch):
+            if not unicodedata.combining(c):
+                znaky.append(c.casefold())
+                mapa.append(i)
+    return "".join(znaky), mapa
+
+
+def _ctm_pdfminer(rot, media):
+    x0, y0, x1, y1 = media
+    if rot == 90:
+        return (0, -1, 1, 0, -y0, x1)
+    if rot == 180:
+        return (-1, 0, 0, -1, x1, y1)
+    if rot == 270:
+        return (0, 1, -1, 0, y1, -x0)
+    return (1, 0, 0, 1, -x0, -y0)
+
+
+def _pouzit_ctm(c, x, y):
+    a, b, cc, d, e, f = c
+    return a * x + cc * y + e, b * x + d * y + f
+
+
+def _radky_stranky(rozlozeni):
+    from pdfminer.layout import LTTextLine
+
+    def projit(objekt):
+        if isinstance(objekt, LTTextLine):
+            yield objekt
+        elif hasattr(objekt, "__iter__"):
+            for potomek in objekt:
+                yield from projit(potomek)
+
+    return list(projit(rozlozeni))
+
+
+def najdi_text(cesta, hledany):
+    """Najde text v PDF a vypíše řádky NALEZ. Obdélník je v bodech zobrazené (otočené) viditelné stránky od levého dolního rohu."""
+    from pdfminer.high_level import extract_pages
+    from pdfminer.layout import LAParams, LTChar
+
+    hledany = " ".join(hledany.split())
+    if not hledany:
+        raise ValueError("Není zadaný hledaný text.")
+    dotaz, _ = _normalizuj(hledany)
+
+    reader = _otevrit(cesta)
+    strany = _strany(reader)
+
+    nalezy = []
+    celkem = 0
+    for cislo, rozlozeni in enumerate(extract_pages(cesta, laparams=LAParams(line_margin=0.3, detect_vertical=True)), 1):
+        if cislo > len(strany):
+            break
+        page = strany[cislo - 1]
+        media = _box(_dedicne(page, "/MediaBox")) or (0.0, 0.0, 612.0, 792.0)
+        rot = _otoceni(page)
+        vx0, vy0, vx1, vy1 = _viditelna_oblast(page)
+        ctm = _ctm_pdfminer(rot, media)
+        rohy = [_pouzit_ctm(ctm, vx0, vy0), _pouzit_ctm(ctm, vx1, vy1)]
+        ox = min(r[0] for r in rohy)
+        oy = min(r[1] for r in rohy)
+
+        radky = _radky_stranky(rozlozeni)
+        radky.sort(key=lambda r: (-round(r.y1), r.x0))
+
+        for index, radek in enumerate(radky):
+            znaky = []
+            for objekt in radek:
+                if isinstance(objekt, LTChar):
+                    znaky.append((objekt.get_text(), (objekt.x0, objekt.y0, objekt.x1, objekt.y1)))
+                else:
+                    text = getattr(objekt, "get_text", lambda: "")()
+                    znaky.append((" " if text.strip() == "" else text, None))
+            text_radku = "".join(z[0] for z in znaky)
+            normalizovany, mapa = _normalizuj(text_radku)
+
+            hledej_od = 0
+            while True:
+                pozice = normalizovany.find(dotaz, hledej_od)
+                if pozice < 0:
+                    break
+                hledej_od = pozice + max(len(dotaz), 1)
+                puvodni = {mapa[k] for k in range(pozice, pozice + len(dotaz))}
+                boxy = [znaky[i][1] for i in puvodni if i < len(znaky) and znaky[i][1] is not None]
+                if not boxy:
+                    continue
+                x0 = min(b[0] for b in boxy) - ox
+                y0 = min(b[1] for b in boxy) - oy
+                x1 = max(b[2] for b in boxy) - ox
+                y1 = max(b[3] for b in boxy) - oy
+                celkem += 1
+                if len(nalezy) < NEJVIC_NALEZU:
+                    predchozi = radky[index - 1].get_text().strip() if index > 0 else ""
+                    nalezy.append((cislo, x0, y0, x1, y1, predchozi, radek.get_text().strip()))
+
+    def cisti(t):
+        return " ".join(t.split())[:90]
+
+    for cislo, x0, y0, x1, y1, predchozi, radek in nalezy:
+        print(f"NALEZ\t{cislo}\t{x0:.2f},{y0:.2f},{x1:.2f},{y1:.2f}\t{cisti(predchozi)}\t{cisti(radek)}")
+    print(f"NALEZ_CELKEM\t{celkem}")
+    return 0
+
+
+def vypocti_box_u_textu(cesta, strana, x0, y0, x1, y1, smer, sirka=None, vyska=None, zarovnani=None):
+    if smer not in SMERY:
+        raise ValueError("Neznámý směr, použij nad, pod, vlevo nebo vpravo.")
+    bocni = smer in ("vlevo", "vpravo")
+    if zarovnani is None:
+        zarovnani = "stred" if bocni else "vlevo"
+    if zarovnani not in (("stred", "nahore", "dole") if bocni else ("vlevo", "stred", "vpravo")):
+        raise ValueError("Neznámé zarovnání.")
+    cislo, zobr = _zobrazeni(cesta, strana)
+    dw, dh = zobr[5], zobr[6]
+
+    w = min(sirka or SIRKA_PODPISU, dw)
+    h = min(vyska or VYSKA_PODPISU, dh)
+    stred_y = (y0 + y1) / 2
+
+    stred_x = (x0 + x1) / 2
+    if smer in ("pod", "nad"):
+        dx = {"vlevo": x0, "stred": stred_x - w / 2, "vpravo": x1 - w}[zarovnani]
+        dy = y0 - MEZERA_U_TEXTU - h if smer == "pod" else y1 + MEZERA_U_TEXTU
+    else:
+        dy = {"stred": stred_y - h / 2, "nahore": y1 - h, "dole": y0}[zarovnani]
+        dx = x1 + MEZERA_U_TEXTU if smer == "vpravo" else x0 - MEZERA_U_TEXTU - w
+
+    dx = min(max(dx, 0.0), dw - w)
+    dy = min(max(dy, 0.0), dh - h)
+
+    print(f"BOX\t{cislo}\t{_do_prostoru_stranky(zobr, dx, dy, w, h)}\t{_podily(dw, dh, dx, dy, w, h)}")
+    return 0
+
+
 def _volitelna_velikost(argv, od):
     if len(argv) == od:
         return None, None
@@ -253,6 +399,21 @@ def main(argv):
                 raise ValueError("Použití: --box-bod PDF STRANA PODIL_X PODIL_Y [SIRKA VYSKA]")
             sirka, vyska = _volitelna_velikost(argv, 5)
             return vypocti_box_z_bodu(argv[1], argv[2], float(argv[3]), float(argv[4]), sirka, vyska)
+        if len(argv) >= 1 and argv[0] == "--najdi-text":
+            if len(argv) != 3:
+                raise ValueError("Použití: --najdi-text PDF HLEDANY_TEXT")
+            return najdi_text(argv[1], argv[2])
+        if len(argv) >= 1 and argv[0] == "--box-u-textu":
+            zbytek = list(argv[8:])
+            zarovnani = None
+            if zbytek and not zbytek[-1].replace(".", "", 1).replace("-", "", 1).isdigit():
+                zarovnani = zbytek.pop()
+            if len(argv) < 8 or len(zbytek) not in (0, 2):
+                raise ValueError("Použití: --box-u-textu PDF STRANA X0 Y0 X1 Y1 SMER [SIRKA VYSKA] [ZAROVNANI]")
+            sirka, vyska = (float(zbytek[0]), float(zbytek[1])) if zbytek else (None, None)
+            return vypocti_box_u_textu(
+                argv[1], argv[2], float(argv[3]), float(argv[4]), float(argv[5]), float(argv[6]), argv[7],
+                sirka, vyska, zarovnani)
         if len(argv) != 1:
             raise ValueError("Použití: podepisovac-pole PDF")
         return vypis_pole(argv[0])

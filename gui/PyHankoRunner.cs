@@ -256,6 +256,28 @@ public static class PyHankoRunner
         return RunAsync(SignExePath, args.ToArray());
     }
 
+    public static Task<RunResult> FindTextAsync(string pdfPath, string hledanyText)
+    {
+        return RunAsync(SignExePath, new[] { "podepisovac-pole", "--najdi-text", pdfPath, hledanyText });
+    }
+
+    public static Task<RunResult> ComputeBoxFromTextAsync(
+        string pdfPath, NalezenyText nalez, string smer, double? sirka = null, double? vyska = null, string? zarovnani = null)
+    {
+        var args = new List<string>
+        {
+            "podepisovac-pole", "--box-u-textu", pdfPath, nalez.Strana.ToString(CultureInfo.InvariantCulture),
+            Cislo(nalez.X0), Cislo(nalez.Y0), Cislo(nalez.X1), Cislo(nalez.Y1), smer,
+        };
+        if (sirka != null && vyska != null)
+        {
+            args.Add(Cislo(sirka.Value));
+            args.Add(Cislo(vyska.Value));
+        }
+        if (zarovnani != null) args.Add(zarovnani);
+        return RunAsync(SignExePath, args.ToArray());
+    }
+
     public static Task<RunResult> ComputeBoxFromPointAsync(
         string pdfPath, int strana, double podilX, double podilY, double? sirka = null, double? vyska = null)
     {
