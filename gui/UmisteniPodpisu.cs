@@ -46,6 +46,7 @@ public sealed class UmisteniPolozka
 public sealed class PoleVPdf
 {
     public string Jmeno { get; init; } = "";
+    public string Popis { get; init; } = "";
     public bool Podepsane { get; init; }
     public int Strana { get; init; }
     public bool Viditelne { get; init; }
@@ -123,6 +124,7 @@ public static class UmisteniPodpisu
                 pole.Add(new PoleVPdf
                 {
                     Jmeno = casti[1],
+                    Popis = casti.Length >= 7 ? casti[6] : "",
                     Podepsane = casti[2] == "PODEPSANE",
                     Strana = strana,
                     Viditelne = casti[4] == "ANO",
@@ -194,6 +196,28 @@ public static class UmisteniPodpisu
         return null;
     }
 
+    private static string Nazev(PoleVPdf p) => string.IsNullOrWhiteSpace(p.Popis) ? p.Jmeno : p.Popis;
+
+    /// <summary>Technický název pole odvozený z popisu: bez diakritiky, mezery a interpunkce nahrazené podtržítkem.</summary>
+    public static string NazevZPopisu(string popis, IEnumerable<string> pouzita)
+    {
+        var rozlozeny = popis.Normalize(System.Text.NormalizationForm.FormD);
+        var sb = new System.Text.StringBuilder();
+        foreach (var ch in rozlozeny)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark) continue;
+            sb.Append(char.IsLetterOrDigit(ch) && ch < 128 ? ch : '_');
+        }
+        var zaklad = System.Text.RegularExpressions.Regex.Replace(sb.ToString(), "_+", "_").Trim('_');
+        if (zaklad.Length == 0) zaklad = "Podpis";
+        if (zaklad.Length > 60) zaklad = zaklad[..60].TrimEnd('_');
+
+        var obsazena = new HashSet<string>(pouzita, StringComparer.OrdinalIgnoreCase);
+        var nazev = zaklad;
+        for (var i = 2; obsazena.Contains(nazev); i++) nazev = $"{zaklad}_{i}";
+        return nazev;
+    }
+
     public static List<UmisteniPolozka> Sestavit(InfoOPdf? info)
     {
         var polozky = new List<UmisteniPolozka>();
@@ -207,9 +231,9 @@ public static class UmisteniPodpisu
             foreach (var p in info.Pole.Where(p => !p.Podepsane))
             {
                 var popis = p.Viditelne && p.Strana > 0
-                    ? $"Existující pole „{p.Jmeno}“ na straně {p.Strana}"
+                    ? $"Existující pole „{Nazev(p)}“ na straně {p.Strana}"
                     : p.Viditelne
-                        ? $"Existující pole „{p.Jmeno}“"
+                        ? $"Existující pole „{Nazev(p)}“"
                         : $"Existující neviditelné pole „{p.Jmeno}“";
                 polozky.Add(new UmisteniPolozka
                 {

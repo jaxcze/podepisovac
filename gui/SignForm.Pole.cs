@@ -3,7 +3,6 @@ namespace Podepisovac;
 public partial class SignForm
 {
     private readonly RadioButton _rbPripravaPoli = new() { Text = "&Jen připravit podpisová pole (nepodepisovat)", AutoSize = true };
-    private readonly TextBox _txtNazevPole = new() { Dock = DockStyle.Fill, Text = "Podpis1" };
     private readonly TextBox _txtPopisPole = new() { Dock = DockStyle.Fill, Text = "Podpis" };
     private GroupBox _grpNovePole = null!;
     private GroupBox _grpDetails = null!;
@@ -12,24 +11,19 @@ public partial class SignForm
     {
         var grp = new GroupBox { Text = "Nové podpisové pole", Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(8), Visible = false };
         var tbl = FormHelpers.NewFieldTable();
-        const string napovedaNazev =
-            "Název, podle kterého pole poznáš v dokumentu a v seznamu polí při podepisování. "
-            + "Musí být v dokumentu jedinečný a nesmí obsahovat lomítko. Doporučujeme krátký název bez mezer, například Podpis_objednatel.";
         const string napovedaPopis =
-            "Věta, kterou přečte odečítač, když se v prohlížeči PDF dostane na toto pole. "
-            + "Má říct, kdo se sem má podepsat, například Podpis smluvní strany A, objednatele.";
+            "Popis pole čte odečítač, když se v prohlížeči PDF dostane na toto pole, a vidí ho i ten, kdo bude podepisovat, "
+            + "v seznamu polí. Má říct, kdo se sem má podepsat, například Podpis smluvní strany A, objednatele. "
+            + "Každé pole potřebuje jiný popis. Z popisu se automaticky vytvoří i technický název pole.";
 
-        FormHelpers.AddRow(tbl, "Název pole:", _txtNazevPole, null, "Název podpisového pole");
-        _txtNazevPole.AccessibleDescription = napovedaNazev;
-        PridatNapovedu(tbl, napovedaNazev);
-        FormHelpers.AddRow(tbl, "Popis pole pro odečítač:", _txtPopisPole, null, "Popis podpisového pole pro odečítač");
+        FormHelpers.AddRow(tbl, "Popis pole:", _txtPopisPole, null, "Popis podpisového pole");
         _txtPopisPole.AccessibleDescription = napovedaPopis;
         PridatNapovedu(tbl, napovedaPopis);
 
         var poznamka = new Label
         {
             Text = "Umístění pole vyber v nabídce výše. Pole se do dokumentu přidá, ale nepodepíše. "
-                + "Můžeš přidat další pole se jiným názvem a popisem, tlačítko Přidat pole pracuje vždy nad naposledy uloženým souborem.",
+                + "Můžeš přidat další pole s jiným popisem, tlačítko Přidat pole pracuje vždy nad naposledy uloženým souborem.",
             AutoSize = true,
             MaximumSize = new Size(420, 0),
             ForeColor = FormHelpers.PopisekBarva,
@@ -77,28 +71,22 @@ public partial class SignForm
                 "Chvilku strpení", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
-        var jmeno = _txtNazevPole.Text.Trim();
-        if (jmeno.Length == 0)
+        var popis = _txtPopisPole.Text.Trim();
+        if (popis.Length == 0)
         {
-            MessageBox.Show(this, "Zadej název pole.", "Chybí název pole", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            _txtNazevPole.Focus();
-            return;
-        }
-        if (jmeno.Contains('/'))
-        {
-            MessageBox.Show(this, "Název pole nesmí obsahovat lomítko, zvol jiný název.", "Neplatný název pole",
+            MessageBox.Show(this, "Zadej popis pole, například Podpis smluvní strany A.", "Chybí popis pole",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            _txtNazevPole.Focus();
+            _txtPopisPole.Focus();
             return;
         }
-        if (_infoOPdf != null && _infoOPdf.Pole.Any(p => string.Equals(p.Jmeno, jmeno, StringComparison.OrdinalIgnoreCase)))
+        if (_infoOPdf != null && _infoOPdf.Pole.Any(p => string.Equals(p.Popis, popis, StringComparison.OrdinalIgnoreCase)))
         {
-            MessageBox.Show(this, $"Pole s názvem {jmeno} už v dokumentu je, zvol jiný název.", "Název už existuje",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            _txtNazevPole.Focus();
+            MessageBox.Show(this, "Pole se stejným popisem už v dokumentu je. Zvol jiný popis, aby se pole daly rozlišit.",
+                "Popis už existuje", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            _txtPopisPole.Focus();
             return;
         }
-        var popis = string.IsNullOrWhiteSpace(_txtPopisPole.Text) ? jmeno : _txtPopisPole.Text.Trim();
+        var jmeno = UmisteniPodpisu.NazevZPopisu(popis, _infoOPdf?.Pole.Select(p => p.Jmeno) ?? Enumerable.Empty<string>());
         if (string.IsNullOrWhiteSpace(_txtVystup.Text))
         {
             var dir = Path.GetDirectoryName(_txtVstup.Text) ?? "";
@@ -139,20 +127,20 @@ public partial class SignForm
             }
 
             var bezStruktury = vysledek.StdOut.Contains("BEZ_STRUKTURY", StringComparison.Ordinal);
-            var zprava = $"Pole „{jmeno}“ bylo přidáno na stranu {casti[0]}.\n\nDokument je uložený jako {vystup}."
+            var zprava = $"Pole „{popis}“ bylo přidáno na stranu {casti[0]}. Technický název pole je {jmeno}.\n\nDokument je uložený jako {vystup}."
                 + (bezStruktury
                     ? "\n\nDokument nemá strukturu pro odečítač (není označkovaný), pole má proto jen název a popis."
                     : "\n\nPole je zapsané i ve struktuře dokumentu s popisem pro odečítač.")
-                + "\n\nChceš-li přidat další pole, změň název, popis a umístění a znovu stiskni Přidat pole.";
+                + "\n\nChceš-li přidat další pole, změň popis a umístění a znovu stiskni Přidat pole.";
             Dialogy.Informace(this, "Pole bylo přidáno", zprava);
 
             // další pole se přidá do už upraveného souboru
             _txtVstup.Text = vystup;
             await ZjistitPolePoVyberuAsync(vystup);
-            _txtNazevPole.Text = UmisteniPodpisu.UnikatniJmenoPole(_infoOPdf);
             _txtPopisPole.Text = "Podpis";
-            Oznameni.Oznamit(_txtNazevPole, $"Pole přidáno. V dokumentu je teď prázdných polí: {_infoOPdf?.Pole.Count(p => !p.Podepsane) ?? 0}.");
-            _txtNazevPole.Focus();
+            Oznameni.Oznamit(_txtPopisPole, $"Pole přidáno. V dokumentu je teď prázdných polí: {_infoOPdf?.Pole.Count(p => !p.Podepsane) ?? 0}.");
+            _txtPopisPole.Focus();
+            _txtPopisPole.SelectAll();
         }
         catch (Exception ex)
         {

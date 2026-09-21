@@ -145,7 +145,16 @@ def vypis_pole(cesta):
         stav = "PODEPSANE" if hodnota is not None else "PRAZDNE"
         viditelne = rect is not None and (rect[2] - rect[0]) > 1 and (rect[3] - rect[1]) > 1
         rect_text = f"{rect[0]:.2f},{rect[1]:.2f},{rect[2]:.2f},{rect[3]:.2f}" if rect else ""
-        print(f"POLE\t{jmeno}\t{stav}\t{strana or 0}\t{'ANO' if viditelne else 'NE'}\t{rect_text}")
+        popis = ""
+        for kandidat in (pole, widget):
+            try:
+                tu = kandidat.get("/TU")
+                if tu is not None:
+                    popis = " ".join(str(tu).split())
+                    break
+            except Exception:
+                pass
+        print(f"POLE\t{jmeno}\t{stav}\t{strana or 0}\t{'ANO' if viditelne else 'NE'}\t{rect_text}\t{popis}")
     return 0
 
 

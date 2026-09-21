@@ -81,9 +81,11 @@ Příprava podpisových polí pro ostatní
 --------------------------------------
 V okně "Podepsat PDF" zvol nahoře "Jen připravit podpisová pole (nepodepisovat)".
 Vyber PDF, umístění pole (hotové polohy, výběr na náhledu, podle textu nebo
-vlastní umístění), zadej název pole a jeho popis pro odečítač, například
-"Podpis smluvní strany A" a stiskni "Přidat pole". Dokument se uloží i s prázdným
-polem a další pole přidáš stejně. Pole je zapsané i ve struktuře dokumentu,
+vlastní umístění), zadej popis pole, například "Podpis smluvní strany A",
+a stiskni "Přidat pole". Popis přečte odečítač a uvidí ho i ten, kdo bude
+podepisovat, v seznamu polí. Technický název pole se z popisu vytvoří sám.
+Každé pole potřebuje jiný popis. Dokument se uloží i s prázdným polem
+a další pole přidáš stejně. Pole je zapsané i ve struktuře dokumentu,
 takže ho odečítač přečte s tímto popisem. Hotový soubor pak můžou podepsat
 ostatní přes "Existující pole".
 
