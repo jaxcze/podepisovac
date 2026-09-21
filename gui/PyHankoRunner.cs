@@ -46,6 +46,39 @@ public static class PyHankoRunner
     private static async Task<RunResult> RunAsync(
         string exePath, string[] args, string? pin = null, string? qpin = null)
     {
+        var vysledek = await RunJedenAsync(exePath, args, pin, qpin);
+
+        // PDF z Wordu a některých dalších programů má smíšenou strukturu odkazů (hybrid-reference).
+        // pyHanko ji ve výchozím přísném režimu odmítne, ale s přepínačem --no-strict-syntax podepíše i ověří správně.
+        if (JeChybaHybridnihoPdf(vysledek) && !args.Contains("--no-strict-syntax"))
+        {
+            var tolerantni = VlozitTolerantniRezim(args);
+            if (tolerantni != null)
+            {
+                DebugLog.Write("PDF má smíšenou strukturu odkazů, opakuji v tolerantním režimu (--no-strict-syntax).");
+                return await RunJedenAsync(exePath, tolerantni, pin, qpin);
+            }
+        }
+        return vysledek;
+    }
+
+    private static bool JeChybaHybridnihoPdf(RunResult r) =>
+        r.StdErr.Contains("hybrid", StringComparison.OrdinalIgnoreCase)
+        || r.StdOut.Contains("hybrid", StringComparison.OrdinalIgnoreCase);
+
+    private static string[]? VlozitTolerantniRezim(string[] args)
+    {
+        var seznam = args.ToList();
+        var i = seznam.IndexOf("addsig");
+        if (i < 0) i = seznam.IndexOf("validate");
+        if (i < 0) return null;
+        seznam.Insert(i + 1, "--no-strict-syntax");
+        return seznam.ToArray();
+    }
+
+    private static async Task<RunResult> RunJedenAsync(
+        string exePath, string[] args, string? pin = null, string? qpin = null)
+    {
         if (!File.Exists(exePath))
             throw new FileNotFoundException(
                 $"Nástroj {Path.GetFileName(exePath)} nebyl nalezen vedle této aplikace.",
