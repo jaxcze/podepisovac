@@ -12,8 +12,19 @@ public partial class SignForm
     {
         var grp = new GroupBox { Text = "Nové podpisové pole", Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(8), Visible = false };
         var tbl = FormHelpers.NewFieldTable();
+        const string napovedaNazev =
+            "Název, podle kterého pole poznáš v dokumentu a v seznamu polí při podepisování. "
+            + "Musí být v dokumentu jedinečný a nesmí obsahovat lomítko. Doporučujeme krátký název bez mezer, například Podpis_objednatel.";
+        const string napovedaPopis =
+            "Věta, kterou přečte odečítač, když se v prohlížeči PDF dostane na toto pole. "
+            + "Má říct, kdo se sem má podepsat, například Podpis smluvní strany A, objednatele.";
+
         FormHelpers.AddRow(tbl, "Název pole:", _txtNazevPole, null, "Název podpisového pole");
-        FormHelpers.AddRow(tbl, "Popis pole pro odečítač:", _txtPopisPole, null, "Popis podpisového pole pro odečítač, například Podpis smluvní strany A");
+        _txtNazevPole.AccessibleDescription = napovedaNazev;
+        PridatNapovedu(tbl, napovedaNazev);
+        FormHelpers.AddRow(tbl, "Popis pole pro odečítač:", _txtPopisPole, null, "Popis podpisového pole pro odečítač");
+        _txtPopisPole.AccessibleDescription = napovedaPopis;
+        PridatNapovedu(tbl, napovedaPopis);
 
         var poznamka = new Label
         {
@@ -34,6 +45,24 @@ public partial class SignForm
         return grp;
     }
 
+    private static void PridatNapovedu(TableLayoutPanel tbl, string text)
+    {
+        var popisek = new Label
+        {
+            Text = text,
+            AutoSize = true,
+            MaximumSize = new Size(560, 0),
+            ForeColor = FormHelpers.PopisekBarva,
+            Margin = new Padding(0, 0, 0, 6),
+            TabStop = false,
+        };
+        var radek = tbl.RowCount;
+        tbl.RowCount++;
+        tbl.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        tbl.SetColumnSpan(popisek, 3);
+        tbl.Controls.Add(popisek, 0, radek);
+    }
+
     private async Task PridatPoleAsync(Button tlacitko)
     {
         if (string.IsNullOrWhiteSpace(_txtVstup.Text) || !File.Exists(_txtVstup.Text))
@@ -52,6 +81,13 @@ public partial class SignForm
         if (jmeno.Length == 0)
         {
             MessageBox.Show(this, "Zadej název pole.", "Chybí název pole", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            _txtNazevPole.Focus();
+            return;
+        }
+        if (jmeno.Contains('/'))
+        {
+            MessageBox.Show(this, "Název pole nesmí obsahovat lomítko, zvol jiný název.", "Neplatný název pole",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
             _txtNazevPole.Focus();
             return;
         }
