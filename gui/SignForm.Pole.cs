@@ -93,16 +93,18 @@ public partial class SignForm
             _txtVystup.Text = Path.Combine(dir, Path.GetFileNameWithoutExtension(_txtVstup.Text) + "-pripraveno.pdf");
         }
 
-        tlacitko.Enabled = false;
-        _probihaOperace = true;
         var puvodniText = tlacitko.Text;
-        tlacitko.Text = "Přidávám...";
-        Oznameni.Oznamit(tlacitko, "Přidávám podpisové pole do dokumentu.");
+        ZacitPraci(tlacitko, "Přidávám...", "Kontroluji umístění pole v dokumentu.");
         UseWaitCursor = true;
         try
         {
             var urceni = await UrcitPodpisAsync();
-            if (urceni == null) return;
+            if (urceni == null)
+            {
+                _konecStav = "Přidání pole bylo zrušeno, dokument se nezměnil.";
+                return;
+            }
+            NastavKrok("Přidávám podpisové pole do dokumentu, počkejte prosím.");
             if (!urceni.Viditelne)
             {
                 Dialogy.Informace(this, "Vyber umístění nového pole",
@@ -132,6 +134,7 @@ public partial class SignForm
                     ? "\n\nDokument nemá strukturu pro odečítač (není označkovaný), pole má proto jen název a popis."
                     : "\n\nPole je zapsané i ve struktuře dokumentu s popisem pro odečítač.")
                 + "\n\nChceš-li přidat další pole, změň popis a umístění a znovu stiskni Přidat pole.";
+            _konecStav = $"Pole „{popis}“ bylo přidáno. Dokument je uložený jako {vystup}.";
             Dialogy.Informace(this, "Pole bylo přidáno", zprava);
 
             // další pole se přidá do už upraveného souboru
@@ -150,9 +153,7 @@ public partial class SignForm
         finally
         {
             UseWaitCursor = false;
-            tlacitko.Text = puvodniText;
-            tlacitko.Enabled = true;
-            _probihaOperace = false;
+            KonecPrace(tlacitko, puvodniText);
         }
     }
 }

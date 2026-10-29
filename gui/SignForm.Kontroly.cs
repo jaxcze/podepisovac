@@ -78,7 +78,7 @@ public partial class SignForm
                 new[]
                 {
                     ("Použít volné místo", DialogResult.Yes),
-                    ("Podepsat na vybrané místo i tak", DialogResult.No),
+                    ("Přesto podepsat přes text nebo obrázek", DialogResult.No),
                     ("Zrušit podepisování", DialogResult.Cancel),
                 });
             return volba switch
@@ -98,7 +98,7 @@ public partial class SignForm
 
         var pokracovat = Dialogy.Dotaz(this, "Razítko by se překrylo",
             duvod + "\n\nNa stránce se nenašlo volné místo.",
-            new[] { ("Podepsat na vybrané místo přesto", DialogResult.Yes), ("Zrušit podepisování", DialogResult.No) },
+            new[] { ("Přesto podepsat přes text nebo obrázek", DialogResult.Yes), ("Zrušit podepisování", DialogResult.No) },
             vychozi: 1);
         return pokracovat == DialogResult.Yes ? box : null;
     }

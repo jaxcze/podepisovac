@@ -21,7 +21,8 @@ Nabídka a klávesové zkratky
 ----------------------------
 V hlavním okně je nahoře řádek nabídek (Alt otevře nabídku, dál se ovládá
 šipkami a Enterem):
-- Soubor: Podepsat PDF (Ctrl+P), Ověřit podpis (Ctrl+O), Konec.
+- Soubor: Podepsat PDF (Ctrl+P), Připravit podpisová pole (Ctrl+R),
+  Ověřit podpis (Ctrl+O), Konec.
 - Nástroje: Zjistit čtečku a kartu znovu (F5), Otevřít složku s protokolem chyb.
 - Nápověda: Nápověda (F1), Zkopírovat informace pro podporu, O aplikaci.
 Klávesa F1 otevře tuhle nápovědu i v oknech Podepsat PDF a Ověřit podpis.
@@ -37,9 +38,19 @@ Podepsání kvalifikovaným podpisem (eObčanka)
 4. Zvol typ podpisu "Kvalifikovaný podpis (eObčanka)" (je přednastavený).
 5. Vyber vstupní PDF a kam se má uložit podepsaná verze.
 6. V nabídce "Kam podpis umístit" vyber umístění podpisu (viz níže).
-7. Pokud se certifikát nedoplnil sám, klikni na "Najít certifikát".
+7. Certifikát se po otevření okna hledá sám a doplní se, pokud je na kartě jediný
+   platný. Pokud se nedoplnil (karta není ve čtečce, nebo je víc platných
+   certifikátů), klikni na "Najít certifikát" a vyber ho ze seznamu.
 8. Zadej PIN karty.
 9. Klikni na "Podepsat".
+
+Průběh podepisování: během práce zůstává fokus na poli "Stav" dole v okně a
+čtečka obrazovky oznamuje, v jakém kroku aplikace je (kontrola umístění,
+podepisování, ověření hotového podpisu) a po každých 15 sekundách, že stále
+pracuje. Okno s dotazem na QPIN aplikace pozná, oznámí ho a přenese do popředí,
+takže ho nemusíte hledat. Během práce nejde okno zavřít, tlačítko Zavřít to
+jen oznámí a fokus zůstane na poli Stav. Po skončení se fokus vrátí na tlačítko
+Podepsat a pole Stav ukáže výsledek.
 
 Podepsání zaručeným podpisem (.p12 soubor)
 --------------------------------------------
@@ -75,11 +86,18 @@ Nabídka "Kam podpis umístit" se po výběru vstupního PDF sama doplní:
   podpis být pod textem, nad ním, vpravo nebo vlevo, a podepiš. Funguje jen
   u PDF, které obsahuje text. U naskenovaných dokumentů se nic nenajde,
   použij výběr na náhledu.
+Výběr v nabídce "Kam podpis umístit" z klávesnice: když je seznam zavřený, šipky mění
+položku a nabídka pod ním se hned přizpůsobí, fokus zůstane na seznamu. Když seznam
+rozbalíte (Alt+šipka dolů), šipky jen vybírají a nic se nemění. Až po potvrzení
+klávesou Enter se seznam sbalí, nabídka se přizpůsobí, fokus přejde na její první
+prvek (číslo strany, tlačítko Otevřít náhled stránky nebo pole Hledaný text)
+a čtečka to oznámí. Esc seznam sbalí beze změny.
 Podpis, který už v dokumentu je, zůstane beze změny - další podpis se přidá vedle něj.
 
 Příprava podpisových polí pro ostatní
 --------------------------------------
-V okně "Podepsat PDF" zvol nahoře "Jen připravit podpisová pole (nepodepisovat)".
+Na úvodní obrazovce klikni na "Připravit podpisová pole..." (nebo Ctrl+R),
+nebo v okně "Podepsat PDF" zvol nahoře "Jen připravit podpisová pole (nepodepisovat)".
 Vyber PDF, umístění pole (hotové polohy, výběr na náhledu, podle textu nebo
 vlastní umístění), zadej popis pole, například "Podpis smluvní strany A",
 a stiskni "Přidat pole". Popis přečte odečítač a uvidí ho i ten, kdo bude
@@ -151,8 +169,21 @@ Ověření podpisu
   chybí soubory ze složky, viz "Spuštění" výše.
 - Čtečka/karta se nenajde - zkontroluj, že je eObčanka zasunutá, a zkus
   na úvodní obrazovce tlačítko "Zjistit znovu".
+- Na kartě je víc certifikátů (například po obnově starý a nový) - aplikace
+  nabízí jen ty, kterým ještě neskončila platnost. Prošlé certifikáty
+  vynechá a napíše, že je vynechala. Pokud je platných víc, nabídne je v
+  seznamu, vyberte šipkami a potvrďte klávesou Enter. Pokud má karta jen prošlé
+  certifikáty, upozorní na to a podepsat nejde, je potřeba certifikát
+  obnovit nebo zřídit nový.
 - Při podepisování kvalifikovaným podpisem (eObčanka) se může objevit
   samostatné okno s dotazem na "PKCS#11 signing PIN" - to NENÍ stejný
   kód jako "PIN karty" v aplikaci. Zadej do něj svůj QPIN (podpisový
   PIN eObčanky - je to jiný kód než běžný PIN, nastavuje se taky
   v aplikaci "eObčanka - Správce karty").
+
+
+Licence
+-------
+Podepisovač je otevřený software pod licencí MIT, volně ho lze používat, kopírovat
+i upravovat. Bez záruky. Plné znění licence a licence součástí třetích stran (pyHanko)
+je v souboru LICENSE.txt.

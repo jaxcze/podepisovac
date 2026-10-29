@@ -37,8 +37,9 @@ public partial class SignForm : Form
     private Button _btnPodepsat = null!;
     private Button _btnZavrit = null!;
     private bool _probihaOperace;
+    private Button _btnNajitCert = null!;
 
-    public SignForm()
+    public SignForm(bool pripravaPoli = false)
     {
         Napoveda.PripojF1(this);
         Text = "Podepsat PDF";
@@ -84,19 +85,29 @@ public partial class SignForm : Form
         karty.TabPages.Add(NovaKarta("Vzhled razítka", vzhled));
         karty.TabPages.Add(NovaKarta("Časové razítko a platnost", platnost));
 
-        var korenovy = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+        var korenovy = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
         korenovy.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         korenovy.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        korenovy.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         korenovy.Controls.Add(karty, 0, 0);
-        korenovy.Controls.Add(BuildButtonsPanel(), 0, 1);
+        korenovy.Controls.Add(PripravitPanelStavu(), 0, 1);
+        korenovy.Controls.Add(BuildButtonsPanel(), 0, 2);
 
         Controls.Add(korenovy);
         AcceptButton = _btnPodepsat;
+        if (pripravaPoli) _rbPripravaPoli.Checked = true;
+        Shown += async (_, _) =>
+        {
+            // Certifikát se hledá sám, když ho ještě nemáme. Tlačítko Najít certifikát zůstává pro případ, že se nenajde.
+            if (_rbKvalifikovany.Checked && string.IsNullOrWhiteSpace(_txtCertLabel.Text))
+                await NajitCertifikatAsync(automaticky: true);
+        };
         FormClosing += (_, e) =>
         {
             if (!_probihaOperace) return;
             e.Cancel = true;
-            Oznameni.Oznamit(_btnZavrit, "Počkej prosím, ještě to pracuje.");
+            _txtStav.Focus();
+            Oznameni.Oznamit(_txtStav, "Okno nejde zavřít, ještě pracuji. " + _krokPrace);
         };
     }
 
@@ -156,7 +167,7 @@ public partial class SignForm : Form
         FormHelpers.AddRow(tbl, "Kam podpis umístit:", _cmbUmisteni, null, "Kam podpis umístit");
         tbl.SetColumnSpan(_cmbUmisteni, 2);
         _cmbUmisteni.DropDownWidth = 420;
-        _cmbUmisteni.SelectedIndexChanged += (_, _) => AktualizovatVlastniUmisteni();
+        PripojitChovaniVyberuUmisteni();
 
         var infoRow = tbl.RowCount;
         tbl.RowCount++;
@@ -238,6 +249,67 @@ public partial class SignForm : Form
         _cmbUmisteni.AccessibleDescription = infoText;
         _numStrana.Maximum = info is { PocetStran: > 0 } ? info.PocetStran : 9999;
         AktualizovatVlastniUmisteni();
+    }
+
+    private bool _umisteniBylRozbalene;
+    private bool _umisteniPotvrzeno;
+
+    /// <summary>
+    /// Chování výběru umístění z klávesnice. Zavřený seznam: šipky mění položku a nabídka pod ním se hned přizpůsobí,
+    /// fokus zůstává na seznamu, takže jde procházet dál. Rozbalený seznam: šipky jen vybírají, nic se nemění
+    /// a seznam se nesmí zavřít. Až po potvrzení Enterem (sbalení) se nabídka přizpůsobí, fokus se přesune
+    /// na první prvek nabídky a čtečka to oznámí.
+    /// </summary>
+    private void PripojitChovaniVyberuUmisteni()
+    {
+        _cmbUmisteni.DropDown += (_, _) =>
+        {
+            _umisteniBylRozbalene = true;
+            _umisteniPotvrzeno = false;
+        };
+        _cmbUmisteni.SelectionChangeCommitted += (_, _) => _umisteniPotvrzeno = true;
+        _cmbUmisteni.SelectedIndexChanged += (_, _) =>
+        {
+            // rozbalený seznam: jen se prochází, nabídku pod ním neměníme
+            if (_cmbUmisteni.DroppedDown) return;
+            AktualizovatVlastniUmisteni();
+        };
+        _cmbUmisteni.DropDownClosed += (_, _) =>
+        {
+            var potvrzeno = _umisteniBylRozbalene && _umisteniPotvrzeno;
+            _umisteniBylRozbalene = false;
+            _umisteniPotvrzeno = false;
+            AktualizovatVlastniUmisteni();
+            if (potvrzeno) BeginInvoke(PrejitDoNabidkyUmisteni);
+        };
+    }
+
+    /// <summary>Po potvrzení volby umístění přesune fokus na první prvek nabídky, která se zobrazila, a oznámí ji.</summary>
+    private void PrejitDoNabidkyUmisteni()
+    {
+        var druh = (_cmbUmisteni.SelectedItem as UmisteniPolozka)?.Druh;
+        Control? cil;
+        string oznameni;
+        switch (druh)
+        {
+            case DruhUmisteni.Vlastni:
+                cil = _numStrana;
+                oznameni = "Vlastní umístění. Zvol číslo strany a polohu podpisu.";
+                break;
+            case DruhUmisteni.NaNahledu:
+                cil = _btnNahled;
+                oznameni = "Výběr na náhledu stránky. Stiskni tlačítko Otevřít náhled stránky.";
+                break;
+            case DruhUmisteni.PodleTextu:
+                cil = _txtHledany;
+                oznameni = "Umístění podle textu. Zadej hledaný text a stiskni Enter.";
+                break;
+            default:
+                return;
+        }
+        if (!cil.Visible || !cil.Enabled) return;
+        cil.Focus();
+        Oznameni.Oznamit(cil, oznameni);
     }
 
     private void AktualizovatVlastniUmisteni()
@@ -536,9 +608,9 @@ public partial class SignForm : Form
         var tbl = FormHelpers.NewFieldTable();
         FormHelpers.AddRow(tbl, "Cesta k PKCS#11 knihovně:", _txtLib, null, "Cesta k PKCS#11 knihovně");
 
-        var btnNajit = new Button { Text = "Najít certifikát", AutoSize = true, AccessibleDescription = "Vyhledá dostupné certifikáty na kartě a doplní označení" };
-        btnNajit.Click += BtnNajitCertifikat_Click;
-        FormHelpers.AddRow(tbl, "Označení certifikátu:", _txtCertLabel, btnNajit, "Označení certifikátu na kartě");
+        _btnNajitCert = new Button { Text = "Najít certifikát", AutoSize = true, AccessibleDescription = "Vyhledá dostupné certifikáty na kartě a doplní označení" };
+        _btnNajitCert.Click += BtnNajitCertifikat_Click;
+        FormHelpers.AddRow(tbl, "Označení certifikátu:", _txtCertLabel, _btnNajitCert, "Označení certifikátu na kartě");
 
         grp.Controls.Add(tbl);
         return grp;
@@ -546,49 +618,107 @@ public partial class SignForm : Form
 
     private async void BtnNajitCertifikat_Click(object? sender, EventArgs e)
     {
-        var btn = (Button)sender!;
+        await NajitCertifikatAsync(automaticky: false);
+    }
+
+    /// <summary>
+    /// Najde certifikát na kartě a doplní jeho označení. Při automatickém hledání (po otevření okna nebo před podpisem)
+    /// se nic nezobrazuje v oknech a fokus se nepřesouvá, výsledek se jen oznámí čtečce.
+    /// </summary>
+    private async Task NajitCertifikatAsync(bool automaticky)
+    {
+        var btn = _btnNajitCert;
         btn.Enabled = false;
-        _probihaOperace = true;
+        if (!automaticky) _probihaOperace = true;
         var puvodniText = btn.Text;
         btn.Text = "Hledám...";
-        Oznameni.Oznamit(btn, "Hledám certifikát na kartě, chvíli to potrvá.");
+        Oznameni.Oznamit(btn, automaticky
+            ? "Hledám certifikát na kartě."
+            : "Hledám certifikát na kartě, chvíli to potrvá.");
         try
         {
             var vysledek = await PyHankoRunner.ListCertLabelsAsync(_txtLib.Text.Trim());
+            if (IsDisposed) return;
             if (!vysledek.Success)
             {
-                MessageBox.Show(this,
-                    string.IsNullOrWhiteSpace(vysledek.StdErr) ? "Nepodařilo se najít žádný certifikát." : vysledek.StdErr,
-                    "Certifikát nenalezen", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                if (automaticky)
+                    Oznameni.Oznamit(btn, "Certifikát se nepodařilo najít sám. Zkontroluj kartu a stiskni Najít certifikát.");
+                else
+                    MessageBox.Show(this,
+                        string.IsNullOrWhiteSpace(vysledek.StdErr) ? "Nepodařilo se najít žádný certifikát." : vysledek.StdErr,
+                        "Certifikát nenalezen", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             var info = PyHankoRunner.ParseDeviceInfo(vysledek.StdOut);
+
+            var poznamkaProsle = info.ProslyCerts.Count == 0
+                ? ""
+                : "\n\nProšlé certifikáty se nenabízejí: " + info.PopisProslych + ".";
 
             if (info.CertLabels.Count == 1)
             {
                 _txtCertLabel.Text = info.CertLabels[0];
                 Settings.CurrentPkcs11Lib = _txtLib.Text.Trim();
                 Settings.CurrentCertLabel = info.CertLabels[0];
-                Oznameni.Oznamit(_txtCertLabel, $"Nalezen certifikát: {info.CertLabels[0]}");
+                var oznameni = (automaticky ? "Certifikát se doplnil sám: " : "Nalezen certifikát: ") + info.CertLabels[0];
+                if (info.ProslyCerts.Count > 0)
+                    oznameni += $". Prošlé certifikáty ({info.ProslyCerts.Count}) se nenabízejí.";
+                Oznameni.Oznamit(_txtCertLabel, oznameni);
+                if (!automaticky && info.ProslyCerts.Count > 0)
+                    MessageBox.Show(this,
+                        $"Nalezen platný certifikát: {info.CertLabels[0]}{poznamkaProsle}",
+                        "Nalezen certifikát", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             else if (info.CertLabels.Count > 1)
             {
-                MessageBox.Show(this,
-                    "Na kartě je víc certifikátů, vyber jeden a vepiš ho ručně do pole:\n\n" + string.Join("\n", info.CertLabels),
-                    "Nalezeno víc certifikátů", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                if (automaticky)
+                {
+                    Oznameni.Oznamit(btn, "Na kartě je víc platných certifikátů. Stiskni Najít certifikát a vyber jeden.");
+                    return;
+                }
+                var popis = "Na kartě je víc platných certifikátů, vyber jeden. Šipkami vyber a potvrď klávesou Enter."
+                    + (info.ProslyCerts.Count == 0 ? "" : " Prošlé certifikáty se nenabízejí: " + info.PopisProslych + ".");
+                var vybrany = Dialogy.VyberZeSeznamu(this, "Nalezeno víc certifikátů", popis, info.CertLabels);
+                if (vybrany != null)
+                {
+                    _txtCertLabel.Text = vybrany;
+                    Settings.CurrentPkcs11Lib = _txtLib.Text.Trim();
+                    Settings.CurrentCertLabel = vybrany;
+                    Oznameni.Oznamit(_txtCertLabel, $"Vybrán certifikát: {vybrany}");
+                }
+            }
+            else if (info.ProslyCerts.Count > 0)
+            {
+                if (automaticky)
+                    Oznameni.Oznamit(btn, "Na kartě jsou jen prošlé certifikáty, podepsat jimi nejde.");
+                else
+                    MessageBox.Show(this,
+                        "Na kartě jsou jen prošlé certifikáty, podepsat jimi nejde. Je potřeba certifikát obnovit nebo zřídit nový."
+                        + poznamkaProsle,
+                        "Jen prošlé certifikáty", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Chyba", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (IsDisposed) return;
+            if (automaticky)
+                Oznameni.Oznamit(btn, "Certifikát se nepodařilo najít sám. Stiskni Najít certifikát.");
+            else
+                MessageBox.Show(this, ex.Message, "Chyba", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally
         {
-            btn.Text = puvodniText;
-            btn.Enabled = true;
-            _probihaOperace = false;
-            btn.Focus();
+            if (!IsDisposed)
+            {
+                btn.Text = puvodniText;
+                btn.Enabled = true;
+                if (!automaticky)
+                {
+                    _probihaOperace = false;
+                    btn.Focus();
+                }
+            }
         }
     }
 
@@ -644,6 +774,8 @@ public partial class SignForm : Form
         if (kvalifikovany)
         {
             if (string.IsNullOrWhiteSpace(_txtCertLabel.Text))
+                await NajitCertifikatAsync(automaticky: true);
+            if (string.IsNullOrWhiteSpace(_txtCertLabel.Text))
             {
                 MessageBox.Show(this, "Vyplň označení certifikátu (nebo použij tlačítko \"Najít certifikát\").",
                     "Chybí označení certifikátu", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -675,21 +807,25 @@ public partial class SignForm : Form
         if (platnost == null) return;
 
         var btn = (Button)sender!;
-        btn.Enabled = false;
-        _probihaOperace = true;
         var puvodniText = btn.Text;
-        btn.Text = "Podepisuji...";
-        Oznameni.Oznamit(btn, "Podepisuji dokument, chvíli to potrvá.");
+        ZacitPraci(btn, "Podepisuji...", "Kontroluji umístění podpisu v dokumentu.");
         UseWaitCursor = true;
         string? konfiguraceStylu = null;
         string? docasnyVystup = null;
         try
         {
             var urceni = await UrcitPodpisAsync();
-            if (urceni == null) return;
+            if (urceni == null)
+            {
+                _konecStav = "Podepisování bylo zrušeno, dokument se nezměnil.";
+                return;
+            }
 
             if (platnost.VkladaInfoOPlatnosti)
+            {
+                NastavKrok("Stahuji informace o certifikátech z internetu.");
                 await PostSignumCa.EnsureCertsAsync();
+            }
 
             if (urceni.Viditelne && urceni.Navrh != null)
             {
@@ -711,6 +847,9 @@ public partial class SignForm : Form
             };
 
             RunResult vysledek;
+            NastavKrok(kvalifikovany
+                ? "Podepisuji dokument. Za chvíli se otevře okno pro zadání QPIN. Až se otevře, zadejte QPIN do něj."
+                : "Podepisuji dokument.");
             if (kvalifikovany)
             {
                 vysledek = await PyHankoRunner.SignAsync(
@@ -739,12 +878,14 @@ public partial class SignForm : Form
 
             if (vysledek.Success)
             {
+                NastavKrok("Ověřuji hotový podpis, počkejte prosím.");
                 var kontrola = KontrolaPodpisu.ZkontrolovatIntegritu(
                     (await PyHankoRunner.ValidateAsync(docasnyVystup)).StdOut);
 
                 if (kontrola.Zjisteno && !kontrola.Ok)
                 {
                     try { File.Delete(docasnyVystup); } catch { /* dočasný soubor */ }
+                    _konecStav = "Podepsaný soubor se neuložil, protože by nebyl v pořádku. Dokument se nezměnil.";
                     MessageBox.Show(this,
                         "Podepsaný soubor jsem NEULOŽIL, protože by nebyl v pořádku:\n\n"
                         + string.Join("\n", kontrola.Problemy)
@@ -755,6 +896,7 @@ public partial class SignForm : Form
 
                 File.Move(docasnyVystup, _txtVystup.Text, true);
                 docasnyVystup = null;
+                _konecStav = $"Dokument je podepsaný. Uložený je jako {_txtVystup.Text}.";
 
                 var upozorneni = kontrola.Zjisteno
                     ? ""
@@ -768,6 +910,7 @@ public partial class SignForm : Form
             }
             else
             {
+                _konecStav = "Podepisování se nezdařilo. Dokument se nezměnil.";
                 var tip = platnost.VkladaInfoOPlatnosti
                     ? "\n\nTip: dlouhodobá platnost při podepisování stahuje informace o certifikátech z internetu. "
                         + "Zkontroluj připojení, nebo na kartě Časové razítko a platnost zvol nižší úroveň."
@@ -781,6 +924,7 @@ public partial class SignForm : Form
         }
         catch (Exception ex)
         {
+            _konecStav = "Podepisování skončilo chybou. Dokument se nezměnil.";
             MessageBox.Show(this, ex.Message, "Chyba", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally
@@ -794,10 +938,7 @@ public partial class SignForm : Form
                 try { File.Delete(docasnyVystup); } catch { /* dočasný soubor, nevadí když zůstane */ }
             }
             UseWaitCursor = false;
-            btn.Text = puvodniText;
-            btn.Enabled = true;
-            _probihaOperace = false;
-            btn.Focus();
+            KonecPrace(btn, puvodniText);
         }
     }
 
