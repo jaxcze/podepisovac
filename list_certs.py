@@ -1,6 +1,27 @@
 import sys
+from datetime import datetime, timezone
 
 import pkcs11
+from asn1crypto import x509
+
+
+def platnost_do(obj):
+    """Vrati datum konce platnosti certifikatu (UTC), nebo None, kdyz se ho nepodari zjistit."""
+    try:
+        der = bytes(obj[pkcs11.Attribute.VALUE])
+        cert = x509.Certificate.load(der)
+        return cert["tbs_certificate"]["validity"]["not_after"].native
+    except Exception:
+        return None
+
+
+def je_prosly(konec, nyni=None):
+    if konec is None:
+        return False
+    nyni = nyni or datetime.now(timezone.utc)
+    if konec.tzinfo is None:
+        konec = konec.replace(tzinfo=timezone.utc)
+    return konec < nyni
 
 
 def main() -> int:
@@ -33,8 +54,13 @@ def main() -> int:
         try:
             for obj in session.get_objects({pkcs11.Attribute.CLASS: pkcs11.ObjectClass.CERTIFICATE}):
                 label = obj[pkcs11.Attribute.LABEL]
-                print(f"CERT\t{label}")
+                konec = platnost_do(obj)
                 found_any = True
+                if je_prosly(konec):
+                    # Prosly certifikat se do seznamu k podpisu nenabizi, jen se zvlast ohlasi.
+                    print(f"PROSLY\t{label}\t{konec.strftime('%Y-%m-%d')}")
+                else:
+                    print(f"CERT\t{label}")
         finally:
             session.close()
 

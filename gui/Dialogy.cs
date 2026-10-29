@@ -19,6 +19,69 @@ public static class Dialogy
         Dotaz(vlastnik, titulek, text, new[] { ("Zavřít", DialogResult.OK) });
     }
 
+    /// <summary>
+    /// Výběr jedné položky ze seznamu. Šipkami se vybere položka, Enter ji potvrdí, Esc dialog zavře.
+    /// Vrací vybranou položku, nebo null, když uživatel dialog zavřel bez výběru.
+    /// </summary>
+    public static string? VyberZeSeznamu(IWin32Window? vlastnik, string titulek, string popis, IReadOnlyList<string> polozky)
+    {
+        using var okno = new VyberForm(titulek, popis, polozky);
+        return okno.ShowDialog(vlastnik) == DialogResult.OK ? okno.Vybrano : null;
+    }
+
+    private sealed class VyberForm : Form
+    {
+        private readonly ListBox _seznam;
+
+        public string? Vybrano => _seznam.SelectedItem as string;
+
+        public VyberForm(string titulek, string popis, IReadOnlyList<string> polozky)
+        {
+            Text = titulek;
+            StartPosition = FormStartPosition.CenterParent;
+            AutoScaleMode = AutoScaleMode.Font;
+            FormBorderStyle = FormBorderStyle.Sizable;
+            MinimizeBox = false;
+            MaximizeBox = false;
+            ShowInTaskbar = false;
+            ClientSize = new Size(LogicalToDeviceUnits(560), LogicalToDeviceUnits(300));
+            MinimumSize = new Size(LogicalToDeviceUnits(360), LogicalToDeviceUnits(220));
+            Padding = new Padding(12);
+
+            var lblPopis = new Label { Text = popis, AutoSize = true, MaximumSize = new Size(LogicalToDeviceUnits(520), 0), Dock = DockStyle.Top, Margin = new Padding(0, 0, 0, 8), TabIndex = 0 };
+
+            _seznam = new ListBox
+            {
+                Dock = DockStyle.Fill,
+                IntegralHeight = false,
+                AccessibleName = popis,
+                TabIndex = 1,
+            };
+            foreach (var p in polozky) _seznam.Items.Add(p);
+            if (_seznam.Items.Count > 0) _seznam.SelectedIndex = 0;
+            _seznam.DoubleClick += (_, _) => { if (_seznam.SelectedIndex >= 0) DialogResult = DialogResult.OK; };
+
+            var panel = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Bottom,
+                AutoSize = true,
+                FlowDirection = FlowDirection.RightToLeft,
+                Padding = new Padding(0, 8, 0, 0),
+            };
+            var zrusit = new Button { Text = "Zrušit", AutoSize = true, DialogResult = DialogResult.Cancel, Padding = new Padding(8, 4, 8, 4), TabIndex = 3 };
+            var ok = new Button { Text = "Vybrat", AutoSize = true, DialogResult = DialogResult.OK, Padding = new Padding(8, 4, 8, 4), TabIndex = 2 };
+            panel.Controls.Add(zrusit);
+            panel.Controls.Add(ok);
+
+            Controls.Add(_seznam);
+            Controls.Add(panel);
+            Controls.Add(lblPopis);
+            AcceptButton = ok;
+            CancelButton = zrusit;
+            Shown += (_, _) => _seznam.Focus();
+        }
+    }
+
     private sealed class DotazForm : Form
     {
         public DotazForm(string titulek, string text, (string Popisek, DialogResult Vysledek)[] tlacitka, int vychozi)

@@ -39,9 +39,9 @@ public class MainForm : Form
         Shown += async (_, _) => await ZjistitCtecku();
     }
 
-    private void OtevritPodepsani()
+    private void OtevritPodepsani(bool pripravaPoli = false)
     {
-        using var f = new SignForm();
+        using var f = new SignForm(pripravaPoli);
         f.ShowDialog(this);
     }
 
@@ -63,7 +63,8 @@ public class MainForm : Form
         }
 
         var soubor = new ToolStripMenuItem("&Soubor");
-        soubor.DropDownItems.Add(Polozka("&Podepsat PDF...", Keys.Control | Keys.P, OtevritPodepsani));
+        soubor.DropDownItems.Add(Polozka("&Podepsat PDF...", Keys.Control | Keys.P, () => OtevritPodepsani()));
+        soubor.DropDownItems.Add(Polozka("Př&ipravit podpisová pole...", Keys.Control | Keys.R, () => OtevritPodepsani(true)));
         soubor.DropDownItems.Add(Polozka("&Ověřit podpis...", Keys.Control | Keys.O, OtevritOvereni));
         soubor.DropDownItems.Add(new ToolStripSeparator());
         soubor.DropDownItems.Add(new ToolStripMenuItem("&Konec", null, (_, _) => Close()) { ShortcutKeyDisplayString = "Alt+F4" });
@@ -157,17 +158,26 @@ public class MainForm : Form
             _txtCtecka.Text = string.IsNullOrEmpty(info.Reader) ? "(nenalezena)" : info.Reader;
             _txtKarta.Text = string.IsNullOrEmpty(info.Token) ? "(nenalezena)" : info.Token;
 
+            var poznamkaProsle = info.ProslyCerts.Count == 0
+                ? ""
+                : $" Prošlé certifikáty ({info.ProslyCerts.Count}) se nenabízejí.";
+
             if (info.CertLabels.Count == 1)
             {
                 _txtCert.Text = info.CertLabels[0];
                 Settings.CurrentPkcs11Lib = _txtLib.Text.Trim();
                 Settings.CurrentCertLabel = info.CertLabels[0];
-                Oznameni.Oznamit(_txtCert, $"Nalezena čtečka, karta i certifikát: {info.CertLabels[0]}");
+                Oznameni.Oznamit(_txtCert, $"Nalezena čtečka, karta i certifikát: {info.CertLabels[0]}.{poznamkaProsle}");
             }
             else if (info.CertLabels.Count > 1)
             {
                 _txtCert.Text = "(nalezeno víc — vyber v dialogu Podepsat)";
-                Oznameni.Oznamit(_txtCert, "Na kartě je víc certifikátů, vyber konkrétní v dialogu Podepsat.");
+                Oznameni.Oznamit(_txtCert, "Na kartě je víc platných certifikátů, vyber konkrétní v dialogu Podepsat." + poznamkaProsle);
+            }
+            else if (info.ProslyCerts.Count > 0)
+            {
+                _txtCert.Text = "(na kartě jsou jen prošlé certifikáty: " + info.PopisProslych + ")";
+                Oznameni.Oznamit(_txtCert, "Na kartě jsou jen prošlé certifikáty, je potřeba obnovit certifikát.");
             }
             else
             {
@@ -205,8 +215,9 @@ public class MainForm : Form
             Dock = DockStyle.Fill,
             AutoSize = true,
             ColumnCount = 1,
-            RowCount = 2,
+            RowCount = 3,
         };
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
@@ -223,6 +234,18 @@ public class MainForm : Form
         var btnPodepsatRef = btnPodepsat;
         btnPodepsatRef.Click += (_, _) => OtevritPodepsani();
 
+        var btnPriprava = new Button
+        {
+            Text = "Př&ipravit podpisová pole...",
+            AutoSize = true,
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 0, 0, 8),
+            Padding = new Padding(8),
+            AccessibleDescription =
+                "Otevře dialog pro přidání prázdných podpisových polí do PDF dokumentu, do kterých pak podepíšou ostatní",
+        };
+        btnPriprava.Click += (_, _) => OtevritPodepsani(true);
+
         var btnOverit = new Button
         {
             Text = "&Ověřit podpis...",
@@ -235,7 +258,8 @@ public class MainForm : Form
         btnOverit.Click += (_, _) => OtevritOvereni();
 
         layout.Controls.Add(btnPodepsatRef, 0, 0);
-        layout.Controls.Add(btnOverit, 0, 1);
+        layout.Controls.Add(btnPriprava, 0, 1);
+        layout.Controls.Add(btnOverit, 0, 2);
 
         skupina.Controls.Add(layout);
         return skupina;

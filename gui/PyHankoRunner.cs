@@ -4,11 +4,25 @@ using System.Text;
 
 namespace Podepisovac;
 
+public sealed record ProslyCertifikat(string Oznaceni, string PlatnostDo);
+
 public sealed class DeviceInfo
 {
     public string? Reader { get; init; }
     public string? Token { get; init; }
+
+    /// <summary>Označení certifikátů, kterým ještě neskončila platnost. Jen ty se nabízejí k podpisu.</summary>
     public List<string> CertLabels { get; init; } = new();
+
+    /// <summary>Certifikáty na kartě, kterým už platnost skončila. K podpisu se nenabízejí.</summary>
+    public List<ProslyCertifikat> ProslyCerts { get; init; } = new();
+
+    public string PopisProslych => string.Join(", ", ProslyCerts.Select(p => $"{p.Oznaceni} (platnost skončila {FormatData(p.PlatnostDo)})"));
+
+    private static string FormatData(string iso) =>
+        DateTime.TryParseExact(iso, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+            ? d.ToString("d. M. yyyy", CultureInfo.InvariantCulture)
+            : iso;
 }
 
 public sealed class ParametryPodpisu
@@ -310,6 +324,7 @@ public static class PyHankoRunner
         string? reader = null;
         string? token = null;
         var certs = new List<string>();
+        var prosle = new List<ProslyCertifikat>();
 
         foreach (var raw in stdout.Split('\n'))
         {
@@ -324,9 +339,16 @@ public static class PyHankoRunner
                 case "CTECKA": reader = value; break;
                 case "KARTA": token = value; break;
                 case "CERT": if (value.Length > 0) certs.Add(value); break;
+                case "PROSLY":
+                    var posledniTab = value.LastIndexOf('\t');
+                    if (posledniTab > 0)
+                        prosle.Add(new ProslyCertifikat(value[..posledniTab].Trim(), value[(posledniTab + 1)..].Trim()));
+                    else if (value.Length > 0)
+                        prosle.Add(new ProslyCertifikat(value, "?"));
+                    break;
             }
         }
 
-        return new DeviceInfo { Reader = reader, Token = token, CertLabels = certs };
+        return new DeviceInfo { Reader = reader, Token = token, CertLabels = certs, ProslyCerts = prosle };
     }
 }
