@@ -16,3 +16,9 @@ verze-pred-aktualizaci-*.txt
 .podepisovac-*.tmp.pdf
 *.p12
 *.pfx
+
+# zálohy a zkušební projekty
+*.puvodni
+*.pred-*
+Zkusebni-vyber/
+zkusebni/

@@ -20,3 +20,7 @@ sestaví, spustí `testy/proved_testy.py` a vytvoří nový balíček (při selh
 - `gui/` – aplikace v C#
 - `spustit.py`, `pyhanko_patch.py`, `pole_pdf.py`, `list_certs.py` – pomocný nástroj a úpravy pyHanko
 - `testy/` – automatické kontroly podepisování
+
+## Licence
+
+MIT, viz soubor `LICENSE`. Do vydávaného balíčku se kopíruje `gui/LICENSE.txt` (obsahuje i licenci pyHanko).
