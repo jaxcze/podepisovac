@@ -163,6 +163,12 @@ Ověření podpisu
 5. Podrobný výsledek se zobrazí v okně dole, dá se zkopírovat tlačítkem
    "Zkopírovat výsledek".
 
+Kontakt
+-------
+Nabídka Nápověda > Kontaktovat autora otevře v prohlížeči kontaktní formulář
+https://www.janbalak.name/kontakt/. Když něco nefunguje, předtím použij Nápověda >
+Zkopírovat informace pro podporu a text vlož do zprávy (Ctrl+V).
+
 Nová verze
 ----------
 Novou verzi najdeš v nabídce Nápověda > Zkontrolovat novou verzi. Program se zeptá

@@ -6,6 +6,7 @@ namespace Podepisovac;
 public static class Napoveda
 {
     public const string NazevAplikace = "Podepisování PDF – eObčanka";
+    public const string KontaktUrl = "https://www.janbalak.name/kontakt/";
 
     public static string Verze
     {
@@ -85,9 +86,24 @@ public static class Napoveda
         var text = info + "\r\n\r\n"
             + "Aplikace umožňuje podepisovat PDF dokumenty (kvalifikovaným podpisem přes eObčanku "
             + "nebo zaručeným podpisem ze souboru .p12) a ověřovat elektronické podpisy. "
-            + "Podepisování a ověřování zajišťuje knihovna pyHanko. Nápovědu otevřeš klávesou F1.";
+            + "Podepisování a ověřování zajišťuje knihovna pyHanko. Nápovědu otevřeš klávesou F1.\r\n\r\n"
+            + $"Kontakt na autora: {KontaktUrl}";
         using var f = new TextovyDialog("O aplikaci", "Informace o aplikaci", text, kopirovat: true);
         f.ShowDialog(vlastnik);
+    }
+
+    /// <summary>Otevře kontaktní formulář autora v prohlížeči. E-mail v aplikaci ani v repozitáři není.</summary>
+    public static void OtevritKontakt(IWin32Window? vlastnik)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(KontaktUrl) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Dialogy.Informace(vlastnik, "Kontaktní formulář se nepodařilo otevřít",
+                $"{ex.Message}\n\nAdresa formuláře je {KontaktUrl}");
+        }
     }
 
     public static void OtevritSlozkuProtokolu()

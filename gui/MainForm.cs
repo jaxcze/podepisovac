@@ -118,6 +118,7 @@ public class MainForm : Form
         napoveda.DropDownItems.Add(Polozka("&Nápověda", Keys.F1, () => Napoveda.Otevrit(this)));
         napoveda.DropDownItems.Add(Polozka("&Zkontrolovat novou verzi...", Keys.None, () => _ = AktualizaceUi.KontrolaAsync(this, tichy: false)));
         napoveda.DropDownItems.Add(Polozka("Zkopírovat &informace pro podporu", Keys.None, () => _ = ZkopirovatInformace()));
+        napoveda.DropDownItems.Add(Polozka("&Kontaktovat autora...", Keys.None, () => Napoveda.OtevritKontakt(this)));
         napoveda.DropDownItems.Add(Polozka("&O aplikaci", Keys.None, () => _ = Napoveda.OAplikaciAsync(this)));
 
         menu.Items.Add(soubor);
