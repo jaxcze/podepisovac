@@ -163,6 +163,25 @@ Ověření podpisu
 5. Podrobný výsledek se zobrazí v okně dole, dá se zkopírovat tlačítkem
    "Zkopírovat výsledek".
 
+Nová verze
+----------
+Novou verzi najdeš v nabídce Nápověda > Zkontrolovat novou verzi. Program se zeptá
+GitHubu na poslední zveřejněnou verzi a porovná ji s tou, kterou máš. Posílá se jen
+běžný dotaz, žádné údaje o tobě ani o dokumentech.
+Když je novější verze, okno ti řekne, co je nového, a nabídne tlačítka:
+- Stáhnout a nainstalovat - program stáhne balíček z GitHubu, zkontroluje velikost
+  a kontrolní součet, zavře se, nahradí soubory ve své složce a spustí novou verzi.
+  Soubory, které v balíčku nejsou, ve složce zůstanou. Po spuštění se ozve okno, že
+  aktualizace proběhla. Stahování lze zrušit, pak se nic nezmění.
+- Otevřít stránku s novinkami - otevře stránku releasu v prohlížeči.
+- Později.
+Kontrolu při každém spuštění zapneš v nabídce Nástroje > Kontrolovat novou verzi při
+spuštění. Je ve výchozím stavu vypnutá. Když je zapnutá a nová verze není, program
+nic neoznamuje, hlásí se jen s novou verzí. Nastavení je v tvém profilu Windows
+(%APPDATA%\Podepisovac\nastaveni.json), takže přežije aktualizaci.
+Instalace potřebuje, aby šlo zapisovat do složky s programem. Když ne (například
+Program Files), stáhni balíček ručně a rozbal ho jinam.
+
 Časté problémy
 ---------------
 - "Nástroj pyhanko-standalone.exe nebyl nalezen vedle této aplikace" -

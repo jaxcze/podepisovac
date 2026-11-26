@@ -9,6 +9,7 @@
     <AssemblyName>Podepisovac</AssemblyName>
     <RootNamespace>Podepisovac</RootNamespace>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <Version>2026.11.26</Version>
   </PropertyGroup>
 
   <ItemGroup>

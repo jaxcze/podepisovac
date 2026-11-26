@@ -21,6 +21,11 @@ sestaví, spustí `testy/proved_testy.py` a vytvoří nový balíček (při selh
 - `spustit.py`, `pyhanko_patch.py`, `pole_pdf.py`, `list_certs.py` – pomocný nástroj a úpravy pyHanko
 - `testy/` – automatické kontroly podepisování
 
+## Vydání a aktualizace
+
+Hotový balíček se nahrává jako `Podepisovac.zip` do releasu na GitHubu (tag `vRRRR.M.D`, stejné číslo jako `<Version>` v `gui/Podepisovac.csproj`).
+Název souboru se nemění, aby fungoval odkaz `releases/latest/download/Podepisovac.zip`. Aplikace v nabídce Nápověda umí zkontrolovat nový release, stáhnout ho a nainstalovat (viz `gui/README.txt`).
+
 ## Licence
 
 MIT, viz soubor `LICENSE`. Do vydávaného balíčku se kopíruje `gui/LICENSE.txt` (obsahuje i licenci pyHanko).

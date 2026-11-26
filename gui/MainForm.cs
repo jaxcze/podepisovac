@@ -36,7 +36,35 @@ public class MainForm : Form
         Controls.Add(BuildMenu());
         AcceptButton = btnPodepsat;
         Napoveda.PripojF1(this);
-        Shown += async (_, _) => await ZjistitCtecku();
+        Shown += async (_, _) =>
+        {
+            await ZjistitCtecku();
+            await PoStartuAsync();
+        };
+    }
+
+    /// <summary>
+    /// Po spuštění: výsledek aktualizace, kterou spustila předchozí instance, a případná kontrola nové verze.
+    /// Běží až po zjištění čtečky, aby okno nepřebíralo fokus uprostřed práce.
+    /// </summary>
+    private async Task PoStartuAsync()
+    {
+        Aktualizace.UklidDocasnych();
+        var args = Environment.GetCommandLineArgs();
+        var i = Array.FindIndex(args, a => a is "--aktualizovano" or "--aktualizace-selhala");
+        if (i >= 0 && i + 1 < args.Length)
+        {
+            if (args[i] == "--aktualizovano")
+                Dialogy.Informace(this, "Aktualizace dokončena",
+                    $"Podepisovač byl aktualizován na verzi {args[i + 1]}.");
+            else
+                Dialogy.Informace(this, "Aktualizace se nepovedla",
+                    "Nové soubory se nepodařilo zkopírovat do složky s programem, spustila se proto původní verze. "
+                    + $"Podrobnosti jsou v souboru {args[i + 1]}. Novou verzi lze stáhnout i ručně na stránce releasu.");
+            return;
+        }
+        if (UzivatelskeNastaveni.KontrolovatAktualizacePriSpusteni)
+            await AktualizaceUi.KontrolaAsync(this, tichy: true);
     }
 
     private void OtevritPodepsani(bool pripravaPoli = false)
@@ -72,9 +100,23 @@ public class MainForm : Form
         var nastroje = new ToolStripMenuItem("&Nástroje");
         nastroje.DropDownItems.Add(Polozka("&Zjistit čtečku a kartu znovu", Keys.F5, () => _ = ZjistitCtecku()));
         nastroje.DropDownItems.Add(Polozka("Otevřít složku s &protokolem chyb", Keys.None, Napoveda.OtevritSlozkuProtokolu));
+        var kontrola = new ToolStripMenuItem("&Kontrolovat novou verzi při spuštění")
+        {
+            CheckOnClick = true,
+            Checked = UzivatelskeNastaveni.KontrolovatAktualizacePriSpusteni,
+        };
+        kontrola.Click += (_, _) =>
+        {
+            UzivatelskeNastaveni.KontrolovatAktualizacePriSpusteni = kontrola.Checked;
+            Oznameni.Oznamit(this, kontrola.Checked
+                ? "Kontrola nové verze při spuštění je zapnutá."
+                : "Kontrola nové verze při spuštění je vypnutá.");
+        };
+        nastroje.DropDownItems.Add(kontrola);
 
         var napoveda = new ToolStripMenuItem("N&ápověda");
         napoveda.DropDownItems.Add(Polozka("&Nápověda", Keys.F1, () => Napoveda.Otevrit(this)));
+        napoveda.DropDownItems.Add(Polozka("&Zkontrolovat novou verzi...", Keys.None, () => _ = AktualizaceUi.KontrolaAsync(this, tichy: false)));
         napoveda.DropDownItems.Add(Polozka("Zkopírovat &informace pro podporu", Keys.None, () => _ = ZkopirovatInformace()));
         napoveda.DropDownItems.Add(Polozka("&O aplikaci", Keys.None, () => _ = Napoveda.OAplikaciAsync(this)));
 
