@@ -24,8 +24,8 @@ sestaví, spustí `testy/proved_testy.py` a vytvoří nový balíček (při selh
 ## Vydání a aktualizace
 
 Hotový balíček se nahrává jako `Podepisovac.zip` do releasu na GitHubu (tag `vRRRR.M.D`, stejné číslo jako `<Version>` v `gui/Podepisovac.csproj`).
-Název souboru se nemění, aby fungoval odkaz `releases/latest/download/Podepisovac.zip`. Aplikace v nabídce Nápověda umí zkontrolovat nový release, stáhnout ho a nainstalovat (viz `gui/README.txt`).
+Do releasu patří i instalační program `Podepisovac-Setup.exe` (Inno Setup, skript `instalator/Podepisovac.iss`). Oba soubory vytvoří `.\vydani.ps1 -Balicek .\Podepisovac-RRMMDD`. Názvy souborů se nemění, aby fungovaly odkazy `releases/latest/download/Podepisovac.zip` a `releases/latest/download/Podepisovac-Setup.exe`. Aplikace v nabídce Nápověda umí zkontrolovat nový release, stáhnout ho a nainstalovat (viz `gui/README.txt`).
 
 ## Licence
 
-MIT, viz soubor `LICENSE`. Do vydávaného balíčku se kopíruje `gui/LICENSE.txt` (obsahuje i licenci pyHanko).
+MIT, viz soubor `LICENSE`. Do vydávaného balíčku se kopíruje `gui/LICENSE.txt` (obsahuje i licenci pyHanko) a `gui/THIRD-PARTY-NOTICES.txt` (licence ostatních knihoven v pomocných nástrojích, vzniká skriptem `licence_tretich_stran.py` při `aktualizovat.ps1 -Provest`).

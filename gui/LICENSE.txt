@@ -26,7 +26,8 @@ Součásti třetích stran
 
 Soubor pyhanko-standalone.exe (a pyhanko-list-certs.exe) obsahuje knihovnu
 pyHanko, která se šíří pod licencí MIT uvedenou níže. Obsahuje také další
-knihovny jazyka Python a samotný Python, každou s vlastní licencí.
+knihovny jazyka Python a samotný Python, každou s vlastní licencí. Jejich
+seznam a licenční texty jsou v souboru THIRD-PARTY-NOTICES.txt.
 
 ------------------------------------------------------------------------------
 pyHanko

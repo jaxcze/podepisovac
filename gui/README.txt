@@ -9,9 +9,19 @@ Nástroj pro podepsání a ověření PDF dokumentu elektronickým podpisem:
 
 Nevyžaduje instalaci ničeho dalšího (Python, .NET apod.) - stačí spustit.
 
-Spuštění
---------
-Spusť soubor Podepisovac.exe (dvojklikem, nebo Enterem po označení v Průzkumníku).
+Instalace a spuštění
+--------------------
+Program je ke stažení dvěma způsoby:
+- Instalační program Podepisovac-Setup.exe: spusť ho a postupuj podle průvodce.
+  Ve výchozím stavu se program nainstaluje jen pro tebe do
+  %LOCALAPPDATA%\Programs\Podepisovac a nepotřebuje práva správce. Na úvodní otázce
+  lze zvolit instalaci pro všechny uživatele do Program Files, Windows se pak zeptají
+  na souhlas správce. Program je pak ve Start menu (stačí napsat Podepisovač), mezi
+  nainstalovanými aplikacemi ve Windows a jde tam i odinstalovat. Zástupce na ploše
+  se vytvoří, jen když ho v průvodci zaškrtneš.
+- Přenosná verze Podepisovac.zip: rozbal ji do libovolné složky a spusť soubor
+  Podepisovac.exe (dvojklikem, nebo Enterem po označení v Průzkumníku). Nic se
+  neinstaluje a nevytváří se zástupci.
 
 Pozor: všechny soubory ve složce (Podepisovac.exe, pyhanko-standalone.exe,
 pyhanko-list-certs.exe, složka "ca") musí zůstat pohromadě ve stejné složce -
@@ -175,18 +185,21 @@ Novou verzi najdeš v nabídce Nápověda > Zkontrolovat novou verzi. Program se
 GitHubu na poslední zveřejněnou verzi a porovná ji s tou, kterou máš. Posílá se jen
 běžný dotaz, žádné údaje o tobě ani o dokumentech.
 Když je novější verze, okno ti řekne, co je nového, a nabídne tlačítka:
-- Stáhnout a nainstalovat - program stáhne balíček z GitHubu, zkontroluje velikost
-  a kontrolní součet, zavře se, nahradí soubory ve své složce a spustí novou verzi.
-  Soubory, které v balíčku nejsou, ve složce zůstanou. Po spuštění se ozve okno, že
-  aktualizace proběhla. Stahování lze zrušit, pak se nic nezmění.
+- Stáhnout a nainstalovat - program stáhne novou verzi z GitHubu, zkontroluje velikost
+  a kontrolní součet, zavře se, nahradí soubory a spustí novou verzi. U programu
+  nainstalovaného instalátorem se stáhne instalační program a spustí se bez oken
+  (u instalace pro všechny uživatele se Windows zeptají na souhlas správce). U
+  přenosné verze se přepíšou soubory ve složce s programem, ostatní soubory ve
+  složce zůstanou. Po spuštění se ozve okno, že aktualizace proběhla. Stahování lze
+  zrušit, pak se nic nezmění.
 - Otevřít stránku s novinkami - otevře stránku releasu v prohlížeči.
 - Později.
 Kontrolu při každém spuštění zapneš v nabídce Nástroje > Kontrolovat novou verzi při
 spuštění. Je ve výchozím stavu vypnutá. Když je zapnutá a nová verze není, program
 nic neoznamuje, hlásí se jen s novou verzí. Nastavení je v tvém profilu Windows
 (%APPDATA%\Podepisovac\nastaveni.json), takže přežije aktualizaci.
-Instalace potřebuje, aby šlo zapisovat do složky s programem. Když ne (například
-Program Files), stáhni balíček ručně a rozbal ho jinam.
+U přenosné verze musí jít zapisovat do složky s programem. Když ne (například
+Program Files), nainstaluj program instalačním programem, nebo stáhni balíček ručně.
 
 Časté problémy
 ---------------
@@ -211,4 +224,5 @@ Licence
 -------
 Podepisovač je otevřený software pod licencí MIT, volně ho lze používat, kopírovat
 i upravovat. Bez záruky. Plné znění licence a licence součástí třetích stran (pyHanko)
-je v souboru LICENSE.txt.
+je v souboru LICENSE.txt. Seznam knihoven uvnitř pomocných nástrojů
+s jejich licencemi je v souboru THIRD-PARTY-NOTICES.txt.

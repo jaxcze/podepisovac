@@ -11,9 +11,11 @@ public enum StavKontroly { Aktualni, NovaVerze, Chyba }
 
 /// <param name="StazeniUrl">Adresa balíčku, nebo null, když ho release neobsahuje a jde jen otevřít stránku.</param>
 /// <param name="Sha256">Kontrolní součet, který GitHub u souboru uvádí, nebo null.</param>
+/// <param name="InstalatorUrl">Adresa instalačního programu, nebo null, když ho release neobsahuje.</param>
 public sealed record NovaVerze(
     Version Verze, string Tag, string Nazev, string Poznamky,
-    string StrankaUrl, string? StazeniUrl, long Velikost, string? Sha256);
+    string StrankaUrl, string? StazeniUrl, long Velikost, string? Sha256,
+    string? InstalatorUrl = null, long InstalatorVelikost = 0, string? InstalatorSha256 = null);
 
 public sealed record VysledekKontroly(StavKontroly Stav, NovaVerze? Nova, string Zprava);
 
@@ -26,6 +28,7 @@ public sealed class Aktualizace
     public const string Vlastnik = "jaxcze";
     public const string Repozitar = "podepisovac";
     public const string NazevSouboru = "Podepisovac.zip";
+    public const string NazevInstalatoru = "Podepisovac-Setup.exe";
 
     public static string ApiUrl => $"https://api.github.com/repos/{Vlastnik}/{Repozitar}/releases/latest";
     public static string StrankaPosledniho => $"https://github.com/{Vlastnik}/{Repozitar}/releases/latest";
@@ -108,24 +111,26 @@ public sealed class Aktualizace
             if (stranka == null || !stranka.StartsWith(PrefixStranky, StringComparison.Ordinal))
                 stranka = StrankaPosledniho;
 
-            string? url = null;
-            long velikost = 0;
-            string? sha = null;
+            string? url = null, instUrl = null;
+            long velikost = 0, instVelikost = 0;
+            string? sha = null, instSha = null;
             if (koren.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
             {
                 foreach (var a in assets.EnumerateArray())
                 {
-                    if (Retezec(a, "name") != NazevSouboru) continue;
+                    var jmeno = Retezec(a, "name");
+                    if (jmeno != NazevSouboru && jmeno != NazevInstalatoru) continue;
                     var u = Retezec(a, "browser_download_url");
                     if (u == null || !u.StartsWith(PrefixStazeni, StringComparison.Ordinal)) continue;
-                    url = u;
-                    velikost = a.TryGetProperty("size", out var s) && s.TryGetInt64(out var v) ? v : 0;
-                    sha = ParseDigest(Retezec(a, "digest"));
-                    break;
+                    var vel = a.TryGetProperty("size", out var s) && s.TryGetInt64(out var v) ? v : 0;
+                    var kontrolni = ParseDigest(Retezec(a, "digest"));
+                    if (jmeno == NazevInstalatoru) (instUrl, instVelikost, instSha) = (u, vel, kontrolni);
+                    else (url, velikost, sha) = (u, vel, kontrolni);
                 }
             }
 
-            var nova = new NovaVerze(verze, tag!, nazev, Retezec(koren, "body") ?? "", stranka, url, velikost, sha);
+            var nova = new NovaVerze(verze, tag!, nazev, Retezec(koren, "body") ?? "", stranka, url, velikost, sha,
+                instUrl, instVelikost, instSha);
             return new VysledekKontroly(StavKontroly.NovaVerze, nova, $"Je dostupná nová verze {Napis(verze)}.");
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
@@ -150,15 +155,29 @@ public sealed class Aktualizace
         static bool Ates(char c) => c is >= '0' and <= '9' or >= 'a' and <= 'f';
     }
 
-    /// <summary>Stáhne balíček do složky a ověří velikost a kontrolní součet. Při chybě stažený soubor smaže.</summary>
-    public async Task<string> StahnoutAsync(NovaVerze nova, string slozka, IProgress<long>? prubeh, CancellationToken ct)
+    /// <summary>Stáhne zip s programem do složky a ověří velikost a kontrolní součet.</summary>
+    public Task<string> StahnoutAsync(NovaVerze nova, string slozka, IProgress<long>? prubeh, CancellationToken ct)
     {
         if (nova.StazeniUrl == null) throw new InvalidOperationException("Release neobsahuje balíček ke stažení.");
+        return StahnoutSouborAsync(nova.StazeniUrl, NazevSouboru, nova.Velikost, nova.Sha256, slozka, prubeh, ct);
+    }
+
+    /// <summary>Stáhne instalační program do složky a ověří velikost a kontrolní součet.</summary>
+    public Task<string> StahnoutInstalatorAsync(NovaVerze nova, string slozka, IProgress<long>? prubeh, CancellationToken ct)
+    {
+        if (nova.InstalatorUrl == null) throw new InvalidOperationException("Release neobsahuje instalační program.");
+        return StahnoutSouborAsync(nova.InstalatorUrl, NazevInstalatoru, nova.InstalatorVelikost, nova.InstalatorSha256, slozka, prubeh, ct);
+    }
+
+    /// <summary>Stáhne soubor a ověří velikost a kontrolní součet. Při chybě stažený soubor smaže.</summary>
+    private async Task<string> StahnoutSouborAsync(string url, string nazev, long ocekavanaVelikost, string? ocekavanySha,
+        string slozka, IProgress<long>? prubeh, CancellationToken ct)
+    {
         Directory.CreateDirectory(slozka);
-        var cesta = Path.Combine(slozka, NazevSouboru);
+        var cesta = Path.Combine(slozka, nazev);
         try
         {
-            using var odpoved = await _http.GetAsync(nova.StazeniUrl, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            using var odpoved = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
             odpoved.EnsureSuccessStatusCode();
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             long celkem = 0;
@@ -176,13 +195,13 @@ public sealed class Aktualizace
                 }
             }
 
-            if (nova.Velikost > 0 && celkem != nova.Velikost)
+            if (ocekavanaVelikost > 0 && celkem != ocekavanaVelikost)
                 throw new InvalidDataException(
-                    $"Stažený soubor má {celkem} bajtů, GitHub uvádí {nova.Velikost}. Stažení se nepovedlo celé.");
-            if (nova.Sha256 != null)
+                    $"Stažený soubor má {celkem} bajtů, GitHub uvádí {ocekavanaVelikost}. Stažení se nepovedlo celé.");
+            if (ocekavanySha != null)
             {
                 var spocteno = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
-                if (spocteno != nova.Sha256)
+                if (spocteno != ocekavanySha)
                     throw new InvalidDataException("Kontrolní součet staženého souboru nesouhlasí s údajem GitHubu.");
             }
             return cesta;
@@ -203,6 +222,23 @@ public sealed class Aktualizace
         foreach (var d in Directory.GetDirectories(cil))
             if (File.Exists(Path.Combine(d, "Podepisovac.exe"))) return d;
         throw new InvalidDataException("Balíček neobsahuje Podepisovac.exe.");
+    }
+
+    /// <summary>Instalační program ukládá do složky s programem odinstalátor, podle něj se instalace pozná.</summary>
+    public static bool JeInstalovana(string slozka) => File.Exists(Path.Combine(slozka, "unins000.exe"));
+
+    /// <summary>Parametry tichého spuštění instalátoru. Okno se nezobrazí, program se po instalaci spustí sám.</summary>
+    public const string ParametryInstalatoru = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS";
+
+    /// <summary>Spustí stažený instalační program. U instalace pro všechny uživatele se Windows zeptají na souhlas správce.</summary>
+    public static void SpustitInstalator(string cesta)
+    {
+        Process.Start(new ProcessStartInfo(cesta)
+        {
+            UseShellExecute = true,
+            Arguments = ParametryInstalatoru,
+            WorkingDirectory = Path.GetDirectoryName(cesta) ?? "",
+        });
     }
 
     public static bool JeZapisovatelna(string slozka)

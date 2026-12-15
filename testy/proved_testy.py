@@ -141,6 +141,13 @@ def over(exe, pracovni, soubor, ocekavano_podpisu):
 def hlavni_testy(exe, pracovni, sit):
     kod, text = spust(exe, ["--version"])
     zaznam("Nástroj se spustí a hlásí verzi: " + text.strip(), kod == 0, text)
+    zaznam("Výstup nástroje neobsahuje varování knihoven", "Warning" not in text, text)
+
+    certy_exe = os.path.join(os.path.dirname(exe), "pyhanko-list-certs.exe")
+    if os.path.exists(certy_exe):
+        kod, text = spust(certy_exe, [os.path.join(pracovni, "neexistuje.dll")])
+        zaznam("Nástroj pro výpis certifikátů se spustí a ohlásí chybu u neexistujícího modulu",
+               kod == 1 and "nepodarilo se nacist PKCS#11 modul" in text and "Traceback" not in text, text)
 
     kod, text = spust(exe, ["podepisovac-pole", os.path.join(pracovni, "pole.pdf")])
     zaznam("Výpis podpisových polí", kod == 0 and "Podpis1" in text and "PRAZDNE" in text, text)

@@ -1,4 +1,14 @@
 import sys
+import warnings
+
+# Upozorneni knihoven o zastaralych algoritmech (napr. DSA) jdou na chybovy vystup a aplikace by je
+# ukazala v hlaseni o chybe. Uzivateli nic uzitecneho nerikaji.
+warnings.filterwarnings('ignore', category=DeprecationWarning)
+try:
+    from cryptography.utils import CryptographyDeprecationWarning
+    warnings.filterwarnings('ignore', category=CryptographyDeprecationWarning)
+except ImportError:
+    pass
 
 for _stream_name in ('stdout', 'stderr'):
     _stream = getattr(sys, _stream_name, None)

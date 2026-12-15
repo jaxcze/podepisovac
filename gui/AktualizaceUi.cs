@@ -40,22 +40,30 @@ public static class AktualizaceUi
         var poznamky = nova.Poznamky.Trim();
         if (poznamky.Length > 1500) poznamky = poznamky[..1500].TrimEnd() + "…";
 
+        // Podle instalační složky se pozná, jestli jde o program z instalátoru, nebo o rozbalený zip.
+        var instalovana = Aktualizace.JeInstalovana(AppContext.BaseDirectory);
+        var url = instalovana ? nova.InstalatorUrl : nova.StazeniUrl;
+        var velikost = instalovana ? nova.InstalatorVelikost : nova.Velikost;
+
         var text = $"Je dostupná nová verze {Aktualizace.Napis(nova.Verze)}, máte verzi {Aktualizace.Napis(aktualni)}.\n"
             + $"{nova.Nazev}\n";
         if (poznamky.Length > 0) text += $"\nCo je nového:\n{poznamky}\n";
-        if (nova.StazeniUrl != null)
+        if (url != null)
         {
-            var mb = nova.Velikost > 0 ? $"Stahování má asi {Math.Ceiling(nova.Velikost / 1048576.0):0} MB. " : "";
-            text += $"\n{mb}Tlačítko Stáhnout a nainstalovat stáhne balíček z GitHubu, zkontroluje ho, "
-                + "zavře Podepisovač, nahradí soubory ve složce s programem a spustí novou verzi.";
+            var mb = velikost > 0 ? $"Stahování má asi {Math.Ceiling(velikost / 1048576.0):0} MB. " : "";
+            text += instalovana
+                ? $"\n{mb}Tlačítko Stáhnout a nainstalovat stáhne instalační program z GitHubu, zkontroluje ho, "
+                  + "zavře Podepisovač, program aktualizuje a spustí novou verzi."
+                : $"\n{mb}Tlačítko Stáhnout a nainstalovat stáhne balíček z GitHubu, zkontroluje ho, "
+                  + "zavře Podepisovač, nahradí soubory ve složce s programem a spustí novou verzi.";
         }
         else
         {
-            text += "\nRelease neobsahuje balíček ke stažení, novou verzi je potřeba stáhnout ručně na stránce releasu.";
+            text += "\nRelease neobsahuje soubor ke stažení, novou verzi je potřeba stáhnout ručně na stránce releasu.";
         }
 
         var tlacitka = new List<(string, DialogResult)>();
-        if (nova.StazeniUrl != null) tlacitka.Add(("Stáhnout a nainstalovat", DialogResult.Yes));
+        if (url != null) tlacitka.Add(("Stáhnout a nainstalovat", DialogResult.Yes));
         tlacitka.Add(("Otevřít stránku s novinkami", DialogResult.Retry));
         tlacitka.Add(("Později", DialogResult.Cancel));
 
@@ -80,8 +88,14 @@ public static class AktualizaceUi
 
     private static async Task StahnoutAInstalovatAsync(Form vlastnik, NovaVerze nova, Aktualizace sluzba)
     {
-        var exe = Environment.ProcessPath;
         var cil = AppContext.BaseDirectory.TrimEnd('\\', '/');
+        if (Aktualizace.JeInstalovana(cil))
+        {
+            await StahnoutAInstalovatInstalatoremAsync(vlastnik, nova, sluzba);
+            return;
+        }
+
+        var exe = Environment.ProcessPath;
         if (exe == null || !string.Equals(Path.GetFileName(exe), "Podepisovac.exe", StringComparison.OrdinalIgnoreCase))
         {
             Dialogy.Informace(vlastnik, "Instalace není možná",
@@ -142,6 +156,57 @@ public static class AktualizaceUi
         }
 
         // Skript počká na konec procesu, přepíše soubory a novou verzi spustí. Toto okno se proto zavře hned.
+        vlastnik.Close();
+    }
+
+    /// <summary>Aktualizace programu nainstalovaného instalátorem: stáhne se nový instalátor a spustí se potichu.</summary>
+    private static async Task StahnoutAInstalovatInstalatoremAsync(Form vlastnik, NovaVerze nova, Aktualizace sluzba)
+    {
+        var pracovni = Aktualizace.PracovniSlozka;
+        string? instalator = null;
+        Exception? chyba = null;
+
+        using (var okno = new StahovaniForm(async (bajty, stav, ct) =>
+        {
+            Aktualizace.UklidDocasnych();
+            instalator = await sluzba.StahnoutInstalatorAsync(nova, pracovni, new Progress<long>(bajty), ct);
+        }, nova.InstalatorVelikost))
+        {
+            var vysledek = okno.ShowDialog(vlastnik);
+            chyba = okno.Chyba;
+            if (vysledek == DialogResult.Cancel)
+            {
+                Aktualizace.UklidDocasnych();
+                Oznameni.Oznamit(vlastnik, "Stahování bylo zrušeno, nic se nezměnilo.");
+                return;
+            }
+        }
+
+        if (chyba != null || instalator == null)
+        {
+            DebugLog.Write($"STAŽENÍ INSTALÁTORU SELHALO: {chyba}");
+            Aktualizace.UklidDocasnych();
+            Dialogy.Informace(vlastnik, "Stažení se nezdařilo",
+                $"{chyba?.Message ?? "Neznámá chyba."}\n\nNic se nezměnilo, můžete pokračovat ve staré verzi. "
+                + "Novou verzi lze stáhnout i ručně na stránce releasu.");
+            return;
+        }
+
+        try
+        {
+            Aktualizace.SpustitInstalator(instalator);
+        }
+        catch (Exception ex)
+        {
+            // Nejčastěji uživatel v okně Windows odmítl souhlas správce, nic se pak nezměnilo.
+            DebugLog.Write($"SPUŠTĚNÍ INSTALÁTORU SELHALO: {ex}");
+            Dialogy.Informace(vlastnik, "Instalaci se nepodařilo spustit",
+                $"{ex.Message}\n\nNic se nezměnilo, můžete pokračovat ve staré verzi. Instalační program je uložený "
+                + $"ve složce {pracovni} a půjde spustit ručně.");
+            return;
+        }
+
+        // Instalační program potichu program aktualizuje a spustí novou verzi. Toto okno se proto zavře hned.
         vlastnik.Close();
     }
 
